@@ -1,21 +1,4 @@
 User-agent: *
 Allow: /
-Disallow: /api/
-Disallow: /.netlify/functions/
 
-User-agent: Mediapartners-Google
-Allow: /
-Disallow: /api/
-Disallow: /.netlify/functions/
-
-User-agent: Google-Display-Ads-Bot
-Allow: /
-Disallow: /api/
-Disallow: /.netlify/functions/
-
-User-agent: AdsBot-Google
-Allow: /
-Disallow: /api/
-Disallow: /.netlify/functions/
-
-Sitemap: https://vidforgehq.netlify.app/sitemap.xml
+# Set VITE_SITE_URL at production build time to emit the Sitemap directive automatically.

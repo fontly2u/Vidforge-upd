@@ -79,10 +79,7 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateState {
 
     const register = async () => {
       try {
-        const registration = await navigator.serviceWorker.register('/sw.js', {
-          scope: '/',
-          updateViaCache: 'none',
-        });
+        const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
         if (cancelled) return;
         registrationRef = registration;
 

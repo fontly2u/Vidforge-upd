@@ -1,5 +1,4 @@
 import { GoogleGenAI } from '@google/genai';
-import { sanitizeDiagnosticMessage } from './diagnostics.ts';
 
 export type AiProviderId = 'gemini' | 'groq';
 export type AiTaskId = 'title-description' | 'transcript-summarization' | 'tag-generation';
@@ -592,7 +591,9 @@ export async function discoverGeminiModels(
     const authFailed = detectAuthFailureError(err);
     const reason = authFailed
       ? 'Authentication failed during Gemini model discovery.'
-      : sanitizeDiagnosticMessage(err, 140);
+      : err instanceof Error
+        ? err.message.slice(0, 140)
+        : 'Gemini model discovery failed.';
 
     // Graceful fallback to last-known cached models or verified baseline allowlist
     const fallbackModels =
@@ -725,7 +726,9 @@ export async function discoverGroqModels(
     const authFailed = detectAuthFailureError(err);
     const reason = authFailed
       ? 'Authentication failed during Groq model discovery.'
-      : sanitizeDiagnosticMessage(err, 140);
+      : err instanceof Error
+        ? err.message.slice(0, 140)
+        : 'Groq model discovery failed.';
 
     const fallbackModels =
       cached && cached.models.length > 0 && !authFailed

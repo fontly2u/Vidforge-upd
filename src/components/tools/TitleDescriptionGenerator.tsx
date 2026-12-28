@@ -31,6 +31,9 @@ interface GenerateResponse {
   titles: TitleIdea[];
   description: string;
   hashtags: string[];
+  provider: 'gemini' | 'groq';
+  model: string;
+  fallbackUsed: boolean;
 }
 
 interface ApiErrorResponse {
@@ -88,14 +91,12 @@ export const TitleDescriptionGenerator: React.FC<TitleDescriptionGeneratorProps>
     setCopiedDesc(false);
 
     try {
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      };
-
       const response = await fetch('/api/generate-title-description', {
         method: 'POST',
-        headers,
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
         body: JSON.stringify({
           topic: cleanTopic,
           summary: cleanSummary,

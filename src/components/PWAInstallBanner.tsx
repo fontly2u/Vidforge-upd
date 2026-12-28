@@ -39,15 +39,15 @@ export const PWAInstallBanner: React.FC = () => {
         className="w-full bg-[#0D2B20] border-b border-[#25C685]/40 text-white"
       >
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm">
-          <div className="flex items-center gap-2 text-[#25C685] font-semibold min-w-0">
-            <span className="material-symbols-outlined text-[18px] shrink-0">check_circle</span>
-            <span className="leading-snug">VidForge has been installed to your device.</span>
+          <div className="flex items-center gap-2 text-[#25C685] font-semibold">
+            <span className="material-symbols-outlined text-[18px]">check_circle</span>
+            <span>VidForge has been installed to your device.</span>
           </div>
           <button
             type="button"
             onClick={dismiss}
             aria-label="Dismiss installed notice"
-            className="text-[#A1A7B3] hover:text-white p-1 rounded cursor-pointer shrink-0 inline-flex items-center justify-center"
+            className="text-[#A1A7B3] hover:text-white p-1 rounded cursor-pointer shrink-0"
           >
             <span className="material-symbols-outlined text-[18px]">close</span>
           </button>
@@ -59,20 +59,19 @@ export const PWAInstallBanner: React.FC = () => {
   return (
     <aside
       aria-label="Install VidForge app"
-      className="w-full bg-[#171A22] border-b border-[#292E39] overflow-x-clip"
+      className="w-full bg-[#171A22] border-b border-[#292E39]"
     >
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-2.5 flex flex-col gap-2">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2.5 md:gap-4">
-          {/* Icon + text row (full width on mobile with top-right close button) */}
-          <div className="flex items-start md:items-center gap-2.5 md:gap-3 min-w-0 md:flex-1">
-            <div className="w-8 h-8 rounded-lg bg-[#0B0D12] border border-[#292E39] flex items-center justify-center shrink-0 mt-0.5 md:mt-0">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-8 h-8 rounded-lg bg-[#0B0D12] border border-[#292E39] flex items-center justify-center shrink-0">
               <BrandLogo showText={false} size={18} />
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs sm:text-sm font-semibold text-white leading-snug">
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-semibold text-white leading-tight truncate">
                 Install VidForge for quick app access
               </p>
-              <p className="text-[11px] sm:text-xs text-[#A1A7B3] leading-snug mt-0.5">
+              <p className="text-[11px] sm:text-xs text-[#A1A7B3] leading-snug">
                 {canPromptInstall
                   ? 'Launch from your home screen or desktop. App shell loads fast; online tools require internet.'
                   : isIOSSafari
@@ -82,25 +81,16 @@ export const PWAInstallBanner: React.FC = () => {
                       : 'Install from your browser menu (Add to Home Screen or Install app) for quick access.'}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={dismiss}
-              aria-label="Dismiss install banner"
-              className="md:hidden w-8 h-8 -mr-1.5 -mt-0.5 inline-flex items-center justify-center rounded-lg text-[#A1A7B3] hover:text-white hover:bg-[#1C202A] transition-colors cursor-pointer shrink-0"
-            >
-              <span className="material-symbols-outlined text-[18px]">close</span>
-            </button>
           </div>
 
-          {/* Action buttons row (aligned under text on mobile; inline right on md+) */}
-          <div className="flex items-center gap-2 pl-[42px] md:pl-0 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 ml-auto">
             {canPromptInstall && (
               <button
                 type="button"
                 onClick={handleInstallClick}
-                className="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#2878FF] hover:bg-[#568DFF] text-[#0B0D12] font-semibold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                className="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#2878FF] hover:bg-[#568DFF] text-[#0B0D12] font-semibold text-xs transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
               >
-                <span className="material-symbols-outlined text-[15px] shrink-0">install_mobile</span>
+                <span className="material-symbols-outlined text-[15px]">install_mobile</span>
                 <span>Install App</span>
               </button>
             )}
@@ -110,9 +100,9 @@ export const PWAInstallBanner: React.FC = () => {
                 type="button"
                 onClick={() => setShowIOSGuide((prev) => !prev)}
                 aria-expanded={showIOSGuide}
-                className="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#2878FF] hover:bg-[#568DFF] text-[#0B0D12] font-semibold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                className="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#2878FF] hover:bg-[#568DFF] text-[#0B0D12] font-semibold text-xs transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
               >
-                <span className="material-symbols-outlined text-[15px] shrink-0">ios_share</span>
+                <span className="material-symbols-outlined text-[15px]">ios_share</span>
                 <span>{showIOSGuide ? 'Hide steps' : 'How to Install'}</span>
               </button>
             )}
@@ -120,7 +110,7 @@ export const PWAInstallBanner: React.FC = () => {
             <button
               type="button"
               onClick={dismiss}
-              className="min-h-[34px] px-2.5 py-1.5 rounded-lg bg-[#1C202A] border border-[#292E39] text-[#A1A7B3] hover:text-white font-medium text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[34px] px-2.5 py-1.5 rounded-lg bg-[#1C202A] border border-[#292E39] text-[#A1A7B3] hover:text-white font-medium text-xs transition-colors cursor-pointer whitespace-nowrap"
             >
               Not now
             </button>
@@ -129,7 +119,7 @@ export const PWAInstallBanner: React.FC = () => {
               type="button"
               onClick={dismiss}
               aria-label="Dismiss install banner"
-              className="hidden md:inline-flex w-8 h-8 items-center justify-center rounded-lg text-[#A1A7B3] hover:text-white hover:bg-[#1C202A] transition-colors cursor-pointer shrink-0"
+              className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[#A1A7B3] hover:text-white hover:bg-[#1C202A] transition-colors cursor-pointer"
             >
               <span className="material-symbols-outlined text-[18px]">close</span>
             </button>

@@ -10,7 +10,6 @@ import {
   ParsedTranscriptCue,
 } from '../../utils/transcriptParser.ts';
 import { sanitizeUserFacingError } from '../../utils/sanitizeMessage.ts';
-import { consumeNdjsonStream } from '../../utils/ndjsonStream.ts';
 
 interface TranscriptGeneratorProps {
   initialUrl?: string;
@@ -33,6 +32,7 @@ interface TranscriptApiResponse {
   videoId: string;
   videoUrl: string;
   canonicalUrl: string;
+  provider: 'gemini' | 'supadata';
   mode: 'native';
   language: string | null;
   availableLanguages: string[];
@@ -59,7 +59,7 @@ const NEUTRAL_LOADING_MESSAGES = [
   'Almost there...',
 ] as const;
 
-function parseTranscriptOutput(
+function parseGeminiTranscriptOutput(
   rawText: string,
   videoId: string,
   videoUrl: string,
@@ -129,6 +129,7 @@ function parseTranscriptOutput(
     videoId,
     videoUrl,
     canonicalUrl,
+    provider: 'gemini',
     mode: 'native',
     language: 'Auto-detected',
     availableLanguages: [],
@@ -176,16 +177,7 @@ export const TranscriptGenerator: React.FC<TranscriptGeneratorProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [copied, setCopied] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [streamStatus, setStreamStatus] = useState<string | null>(null);
   const [loadingStepIndex, setLoadingStepIndex] = useState(0);
-  const abortControllerRef = React.useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    return () => {
-      abortControllerRef.current?.abort();
-      abortControllerRef.current = null;
-    };
-  }, []);
 
   useEffect(() => {
     if (!isLoading) {
@@ -251,25 +243,15 @@ export const TranscriptGenerator: React.FC<TranscriptGeneratorProps> = ({
 
     setIsLoading(true);
     setTranscriptData(null);
-    setStreamStatus(null);
-
-    abortControllerRef.current?.abort();
-    const requestController = new AbortController();
-    abortControllerRef.current = requestController;
 
     try {
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        Accept: 'application/x-ndjson, application/json',
-      };
-
       const response = await fetch('/api/transcript', {
         method: 'POST',
-        headers,
-        signal: requestController.signal,
-        body: JSON.stringify({
-          url: raw.trim(),
-        }),
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'text/plain, application/json',
+        },
+        body: JSON.stringify({ url: raw.trim() }),
       });
 
       if (!response.ok) {
@@ -288,51 +270,65 @@ export const TranscriptGenerator: React.FC<TranscriptGeneratorProps> = ({
         return;
       }
 
-      const contentType = (response.headers.get('content-type') || '').toLowerCase();
-      let accumulatedText = '';
-
-      if (contentType.includes('ndjson')) {
-        const streamOutcome = await consumeNdjsonStream(response, {
-          signal: requestController.signal,
-          defaultErrorMessage: 'An error occurred during transcription.',
-          incompleteMessage:
-            'Transcription was interrupted before finishing. Please try again.',
-          onEvent: (event) => {
-            if (event.type === 'status') {
-              setStreamStatus(sanitizeUserFacingError(event.message));
-            } else if (event.type === 'chunk') {
-              accumulatedText += event.text;
-              const progressive = parseTranscriptOutput(
-                accumulatedText,
-                validation.videoId,
-                raw.trim(),
-                validation.canonicalUrl
-              );
-              if (progressive.segments.length > 0 && !requestController.signal.aborted) {
-                setTranscriptData(progressive);
-              }
-            }
-          },
-        });
-
-        if (!streamOutcome.ok) {
-          if (streamOutcome.aborted) return;
+      const reader = response.body?.getReader();
+      if (!reader) {
+        const fullText = await response.text();
+        if (fullText.includes('[ERROR:')) {
+          const errMatch = fullText.match(/\[ERROR:\s*(.*?)\]/);
           setTranscriptData(null);
-          setErrorMessage(sanitizeUserFacingError(streamOutcome.error));
+          setErrorMessage(
+            sanitizeUserFacingError(errMatch ? errMatch[1] : 'Transcription failed.')
+          );
           return;
         }
-      } else {
-        const fullText = await response.text();
-        if (requestController.signal.aborted) return;
-        accumulatedText = fullText;
-        if (accumulatedText.includes('[ERROR:')) {
+        const parsed = parseGeminiTranscriptOutput(
+          fullText,
+          validation.videoId,
+          raw.trim(),
+          validation.canonicalUrl
+        );
+        if (parsed.segments.length === 0) {
           setTranscriptData(null);
-          setErrorMessage('An error occurred during transcription. Please try again.');
+          setErrorMessage('No spoken words were detected in this video.');
           return;
+        }
+        setTranscriptData(parsed);
+        setShowTimestamps(Boolean(parsed.hasTimestamps));
+        setSearchQuery('');
+        return;
+      }
+
+      const decoder = new TextDecoder();
+      let accumulatedText = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        accumulatedText += decoder.decode(value, { stream: true });
+
+        const progressive = parseGeminiTranscriptOutput(
+          accumulatedText,
+          validation.videoId,
+          raw.trim(),
+          validation.canonicalUrl
+        );
+        if (progressive.segments.length > 0) {
+          setTranscriptData(progressive);
         }
       }
 
-      const finalParsed = parseTranscriptOutput(
+      accumulatedText += decoder.decode();
+
+      if (accumulatedText.includes('[ERROR:')) {
+        const errMatch = accumulatedText.match(/\[ERROR:\s*(.*?)\]/);
+        setErrorMessage(
+          sanitizeUserFacingError(
+            errMatch ? errMatch[1] : 'An error occurred during transcription.'
+          )
+        );
+      }
+
+      const finalParsed = parseGeminiTranscriptOutput(
         accumulatedText,
         validation.videoId,
         raw.trim(),
@@ -348,19 +344,12 @@ export const TranscriptGenerator: React.FC<TranscriptGeneratorProps> = ({
       setTranscriptData(finalParsed);
       setShowTimestamps(Boolean(finalParsed.hasTimestamps));
       setSearchQuery('');
-    } catch (err: unknown) {
-      if (requestController.signal.aborted && err instanceof Error && err.name === 'AbortError') {
-        return;
-      }
+    } catch {
       setTranscriptData(null);
       setErrorMessage(
         'Network error while contacting the server. Check your internet connection and try again.'
       );
     } finally {
-      if (abortControllerRef.current === requestController) {
-        abortControllerRef.current = null;
-      }
-      setStreamStatus(null);
       setIsLoading(false);
     }
   };
@@ -571,7 +560,7 @@ export const TranscriptGenerator: React.FC<TranscriptGeneratorProps> = ({
                   <span>
                     {transcriptData && transcriptData.segments.length > 0
                       ? `Transcription in progress (${transcriptData.segments.length} ${transcriptData.segments.length === 1 ? 'segment' : 'segments'})...`
-                      : streamStatus || NEUTRAL_LOADING_MESSAGES[loadingStepIndex]}
+                      : NEUTRAL_LOADING_MESSAGES[loadingStepIndex]}
                   </span>
                 </span>
               ) : transcriptData ? (

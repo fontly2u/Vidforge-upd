@@ -1,7 +1,7 @@
 /* VidForge Production Service Worker — Stage 4 PWA */
 'use strict';
 
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v2';
 const SHELL_CACHE = `vidforge-shell-${CACHE_VERSION}`;
 const ASSET_CACHE = `vidforge-assets-${CACHE_VERSION}`;
 const FONT_CACHE = `vidforge-fonts-${CACHE_VERSION}`;
@@ -11,8 +11,6 @@ const PRECACHE_URLS = [
   '/',
   '/index.html',
   '/offline.html',
-  '/offline.css',
-  '/offline.js',
   '/manifest.webmanifest',
   '/icon.svg',
   '/pwa-192x192.png',
@@ -25,6 +23,7 @@ const NEVER_CACHE_PREFIXES = [
   '/api/',
   '/api/transcript',
   '/api/youtube-metadata',
+  '/api/youtube-transcript',
   '/api/generate-title-description',
   '/api/summarize-transcript',
   '/api/generate-tags',

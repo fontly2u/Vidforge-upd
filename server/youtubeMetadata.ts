@@ -1,5 +1,3 @@
-import { BASE_API_SECURITY_HEADERS } from './httpHeaders.ts';
-
 export interface YouTubeVideoThumbnails {
   default?: string;
   medium?: string;
@@ -51,8 +49,8 @@ const ALLOWED_YOUTUBE_HOSTS = new Set([
 ]);
 
 const JSON_HEADERS_BASE = {
-  ...BASE_API_SECURITY_HEADERS,
   'Content-Type': 'application/json; charset=utf-8',
+  'X-Content-Type-Options': 'nosniff',
 };
 
 function jsonResponse(
@@ -255,7 +253,7 @@ function classifyGoogleApiError(status: number, payload: GoogleApiErrorPayload |
   ) {
     return errorResponse(
       'INVALID_API_KEY',
-      'Video metadata lookup is temporarily unavailable on the server. Please try again later.',
+      'YouTube Data API access is misconfigured on the server. Verify the server-side API key and restrictions.',
       503
     );
   }
@@ -290,7 +288,7 @@ export async function handleYouTubeMetadataRequest(
   if (!apiKey || !apiKey.trim()) {
     return errorResponse(
       'MISSING_CONFIG',
-      'Video metadata lookup is temporarily unavailable on the server.',
+      'YouTube Data API is not configured on the server (YOUTUBE_API_KEY is missing).',
       503
     );
   }
@@ -396,224 +394,4 @@ export async function handleYouTubeMetadataRequest(
   };
 
   return jsonResponse(result, 200, 'public, max-age=3600, s-maxage=3600');
-}
-
-export type YouTubeDurationCheckResult =
-  | { ok: true; durationSeconds: number }
-  | {
-      ok: false;
-      status: number;
-      code: 'DURATION_UNAVAILABLE' | 'VIDEO_NOT_FOUND' | 'QUOTA_EXCEEDED' | 'TIMEOUT';
-      message: string;
-    };
-
-const DURATION_CACHE_TTL_MS = 10 * 60 * 1000;
-const DURATION_CACHE_MAX_ENTRIES = 500;
-const durationCache = new Map<string, { durationSeconds: number; expiresAt: number }>();
-
-export function clearYouTubeDurationCacheForTests(): void {
-  durationCache.clear();
-}
-
-/**
- * Parses an ISO-8601 YouTube duration string (e.g. "PT15M33S", "PT1H2M5S", "P1DT2H")
- * into total integer seconds. Returns null if malformed or absent.
- */
-export function parseIso8601DurationSeconds(raw: unknown): number | null {
-  if (typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-
-  const match = trimmed.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i);
-  if (!match) return null;
-  if (!match[1] && !match[2] && !match[3] && !match[4]) return null;
-
-  const days = match[1] ? Number(match[1]) : 0;
-  const hours = match[2] ? Number(match[2]) : 0;
-  const mins = match[3] ? Number(match[3]) : 0;
-  const secs = match[4] ? Number(match[4]) : 0;
-
-  if (![days, hours, mins, secs].every((n) => Number.isFinite(n) && n >= 0)) {
-    return null;
-  }
-
-  return days * 86_400 + hours * 3_600 + mins * 60 + secs;
-}
-
-/**
- * Fetches verified video duration from YouTube Data API v3 (`contentDetails,snippet`)
- * with short-TTL per-video caching to avoid duplicate upstream API calls.
- * Never guesses or permits unknown/live durations.
- */
-export async function fetchYouTubeVideoDuration(
-  videoId: string,
-  apiKey: string | undefined,
-  options: {
-    fetchImpl?: typeof fetch;
-    signal?: AbortSignal;
-    timeoutMs?: number;
-    nowMs?: () => number;
-  } = {}
-): Promise<YouTubeDurationCheckResult> {
-  const now = (options.nowMs ?? Date.now)();
-  const cached = durationCache.get(videoId);
-  if (cached && now < cached.expiresAt) {
-    return { ok: true, durationSeconds: cached.durationSeconds };
-  }
-
-  const cleanKey = apiKey?.trim() || '';
-  if (!cleanKey) {
-    return {
-      ok: false,
-      status: 503,
-      code: 'DURATION_UNAVAILABLE',
-      message: 'Unable to verify video duration right now. Please try again later.',
-    };
-  }
-
-  const apiUrl = new URL('https://www.googleapis.com/youtube/v3/videos');
-  apiUrl.searchParams.set('part', 'contentDetails,snippet');
-  apiUrl.searchParams.set('fields', 'items(id,contentDetails/duration,snippet/liveBroadcastContent)');
-  apiUrl.searchParams.set('id', videoId);
-  apiUrl.searchParams.set('key', cleanKey);
-
-  const timeoutMs = options.timeoutMs ?? 8_000;
-  const timeoutSignal = AbortSignal.timeout(timeoutMs);
-  const combinedSignal = options.signal
-    ? AbortSignal.any([options.signal, timeoutSignal])
-    : timeoutSignal;
-
-  const doFetch = options.fetchImpl ?? fetch;
-  let upstream: Response;
-  try {
-    upstream = await doFetch(apiUrl.toString(), {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: combinedSignal,
-    });
-  } catch (err) {
-    if (options.signal?.aborted) {
-      return {
-        ok: false,
-        status: 499,
-        code: 'TIMEOUT',
-        message: 'The request was cancelled before verification completed.',
-      };
-    }
-    const isTimeout =
-      err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
-    if (isTimeout) {
-      return {
-        ok: false,
-        status: 504,
-        code: 'TIMEOUT',
-        message: 'Timed out while verifying video length. Please try again.',
-      };
-    }
-    return {
-      ok: false,
-      status: 503,
-      code: 'DURATION_UNAVAILABLE',
-      message: 'Unable to verify video duration right now. Please try again shortly.',
-    };
-  }
-
-  if (!upstream.ok) {
-    let errPayload: GoogleApiErrorPayload | null = null;
-    try {
-      errPayload = (await upstream.json()) as GoogleApiErrorPayload;
-    } catch {
-      errPayload = null;
-    }
-    const reasons = new Set<string>();
-    for (const entry of errPayload?.error?.errors ?? []) {
-      if (entry?.reason) reasons.add(entry.reason);
-    }
-    if (
-      upstream.status === 429 ||
-      reasons.has('quotaExceeded') ||
-      reasons.has('dailyLimitExceeded') ||
-      reasons.has('rateLimitExceeded')
-    ) {
-      return {
-        ok: false,
-        status: 429,
-        code: 'QUOTA_EXCEEDED',
-        message: 'Video verification service is temporarily busy. Please wait and try again shortly.',
-      };
-    }
-    if (upstream.status === 400 || upstream.status === 404) {
-      return {
-        ok: false,
-        status: 404,
-        code: 'VIDEO_NOT_FOUND',
-        message: 'The requested YouTube video could not be found or is unavailable.',
-      };
-    }
-    return {
-      ok: false,
-      status: 503,
-      code: 'DURATION_UNAVAILABLE',
-      message: 'Unable to verify video duration right now. Please try again shortly.',
-    };
-  }
-
-  let payload: {
-    items?: Array<{
-      id?: string;
-      contentDetails?: { duration?: string };
-      snippet?: { liveBroadcastContent?: string };
-    }>;
-  };
-  try {
-    payload = (await upstream.json()) as typeof payload;
-  } catch {
-    return {
-      ok: false,
-      status: 503,
-      code: 'DURATION_UNAVAILABLE',
-      message: 'Unable to verify video duration right now. Please try again shortly.',
-    };
-  }
-
-  const item = payload.items?.[0];
-  if (!item) {
-    return {
-      ok: false,
-      status: 404,
-      code: 'VIDEO_NOT_FOUND',
-      message: 'Video not found. It may be private, deleted, or unavailable.',
-    };
-  }
-
-  const liveState = item.snippet?.liveBroadcastContent;
-  if (liveState === 'live' || liveState === 'upcoming') {
-    return {
-      ok: false,
-      status: 422,
-      code: 'DURATION_UNAVAILABLE',
-      message: 'Live streams and upcoming premieres cannot be transcribed right now.',
-    };
-  }
-
-  const durationSeconds = parseIso8601DurationSeconds(item.contentDetails?.duration);
-  if (durationSeconds === null || durationSeconds <= 0) {
-    return {
-      ok: false,
-      status: 422,
-      code: 'DURATION_UNAVAILABLE',
-      message: 'Video duration metadata is unavailable, so this video cannot be verified for transcription.',
-    };
-  }
-
-  if (durationCache.size >= DURATION_CACHE_MAX_ENTRIES) {
-    const oldestKey = durationCache.keys().next().value;
-    if (oldestKey) durationCache.delete(oldestKey);
-  }
-  durationCache.set(videoId, {
-    durationSeconds,
-    expiresAt: now + DURATION_CACHE_TTL_MS,
-  });
-
-  return { ok: true, durationSeconds };
 }

@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { ViewState } from '../../types/index.ts';
 import { downloadFile } from '../../utils/youtube.ts';
 import { sanitizeUserFacingError } from '../../utils/sanitizeMessage.ts';
-import { consumeNdjsonStream } from '../../utils/ndjsonStream.ts';
 
 interface TranscriptSummarizerProps {
   initialTranscript?: string;
@@ -37,6 +36,9 @@ interface SummaryResult {
   timestampsAvailable: boolean;
   chunked: boolean;
   chunksProcessed: number;
+  provider: 'gemini' | 'groq';
+  model: string;
+  fallbackUsed: boolean;
 }
 
 interface ApiErrorResponse {
@@ -70,16 +72,7 @@ export const TranscriptSummarizer: React.FC<TranscriptSummarizerProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [currentSummary, setCurrentSummary] = useState<SummaryResult | null>(null);
   const [handoverNotice, setHandoverNotice] = useState(false);
-  const [streamStatus, setStreamStatus] = useState<string | null>(null);
   const [loadingStepIndex, setLoadingStepIndex] = useState(0);
-  const abortControllerRef = React.useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    return () => {
-      abortControllerRef.current?.abort();
-      abortControllerRef.current = null;
-    };
-  }, []);
 
   useEffect(() => {
     if (!isProcessing) {
@@ -134,89 +127,19 @@ export const TranscriptSummarizer: React.FC<TranscriptSummarizerProps> = ({
     setIsProcessing(true);
     setErrorMessage(null);
     setCopied(false);
-    setStreamStatus(null);
-    setCurrentSummary(null);
-
-    abortControllerRef.current?.abort();
-    const requestController = new AbortController();
-    abortControllerRef.current = requestController;
-
-    const isValidSummaryPayload = (value: unknown): value is SummaryResult => {
-      if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-      const p = value as Record<string, unknown>;
-      return (
-        Array.isArray(p.keyPoints) &&
-        typeof p.short === 'string' &&
-        Array.isArray(p.detailed) &&
-        Array.isArray(p.takeaways) &&
-        Array.isArray(p.chapters)
-      );
-    };
 
     try {
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        Accept: 'application/x-ndjson, application/json',
-      };
-
       const response = await fetch('/api/summarize-transcript', {
         method: 'POST',
-        headers,
-        signal: requestController.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
         body: JSON.stringify({
           transcript: trimmed,
           regenerate,
         }),
       });
-
-      if (!response.ok) {
-        let errorMsg = 'Unable to summarize this transcript right now. Please try again.';
-        try {
-          const payload = (await response.json()) as ApiErrorResponse;
-          if (payload?.error?.message) errorMsg = payload.error.message;
-        } catch {
-          errorMsg = 'Received an unexpected response from the server. Please try again.';
-        }
-        setErrorMessage(sanitizeUserFacingError(errorMsg));
-        return;
-      }
-
-      const contentType = (response.headers.get('content-type') || '').toLowerCase();
-
-      if (contentType.includes('ndjson')) {
-        let finalPayload: SummaryResult | null = null;
-
-        const streamOutcome = await consumeNdjsonStream(response, {
-          signal: requestController.signal,
-          defaultErrorMessage:
-            'Unable to summarize this transcript right now. Please try again.',
-          incompleteMessage:
-            'Summarization was interrupted before finishing. Please try again.',
-          onEvent: (event) => {
-            if (event.type === 'status') {
-              setStreamStatus(sanitizeUserFacingError(event.message));
-            } else if (event.type === 'result' && isValidSummaryPayload(event.data)) {
-              finalPayload = event.data;
-            }
-          },
-        });
-
-        if (!streamOutcome.ok) {
-          if (streamOutcome.aborted) return;
-          setCurrentSummary(null);
-          setErrorMessage(sanitizeUserFacingError(streamOutcome.error));
-          return;
-        }
-
-        if (!finalPayload) {
-          setCurrentSummary(null);
-          setErrorMessage('The server returned an incomplete summary. Please try again.');
-          return;
-        }
-
-        setCurrentSummary(finalPayload);
-        return;
-      }
 
       let payload: SummaryResult & ApiErrorResponse;
       try {
@@ -226,24 +149,34 @@ export const TranscriptSummarizer: React.FC<TranscriptSummarizerProps> = ({
         return;
       }
 
-      if (!isValidSummaryPayload(payload)) {
+      if (!response.ok) {
+        setErrorMessage(
+          sanitizeUserFacingError(
+            payload?.error?.message ||
+              'Unable to summarize this transcript right now. Please try again.'
+          )
+        );
+        return;
+      }
+
+      if (
+        !payload ||
+        !Array.isArray(payload.keyPoints) ||
+        typeof payload.short !== 'string' ||
+        !Array.isArray(payload.detailed) ||
+        !Array.isArray(payload.takeaways) ||
+        !Array.isArray(payload.chapters)
+      ) {
         setErrorMessage('The server returned an incomplete summary. Please try again.');
         return;
       }
 
       setCurrentSummary(payload);
-    } catch (err: unknown) {
-      if (requestController.signal.aborted && err instanceof Error && err.name === 'AbortError') {
-        return;
-      }
+    } catch {
       setErrorMessage(
         'Network error while contacting the server. Check your connection and try again.'
       );
     } finally {
-      if (abortControllerRef.current === requestController) {
-        abortControllerRef.current = null;
-      }
-      setStreamStatus(null);
       setIsProcessing(false);
     }
   };
@@ -450,7 +383,7 @@ export const TranscriptSummarizer: React.FC<TranscriptSummarizerProps> = ({
             className="w-full min-h-[44px] rounded-lg bg-[#2878FF] hover:bg-[#568DFF] text-[#0B0D12] font-semibold text-sm transition-colors cursor-pointer mt-1 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isProcessing
-              ? streamStatus || SUMMARY_LOADING_MESSAGES[loadingStepIndex]
+              ? SUMMARY_LOADING_MESSAGES[loadingStepIndex]
               : 'Summarize Transcript'}
           </button>
         </section>

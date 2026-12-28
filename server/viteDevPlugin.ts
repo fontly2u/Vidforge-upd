@@ -1,6 +1,10 @@
 import type { Plugin } from 'vite';
 import { loadEnv } from 'vite';
 import { handleYouTubeMetadataRequest } from './youtubeMetadata.ts';
+import {
+  handleYouTubeTranscriptRequest,
+  MAX_TRANSCRIPT_REQUEST_BYTES,
+} from './youtubeTranscript.ts';
 import { handleTitleDescriptionRequest } from './titleDescriptionGenerator.ts';
 import {
   handleSummarizeTranscriptRequest,
@@ -12,68 +16,21 @@ import {
 } from './tagGenerator.ts';
 import { handleAiStatusRequest } from './aiStatus.ts';
 import { readRoutingPolicyFromEnv } from './modelRegistry.ts';
-import { enforceSecurityGateway } from './securityGuard.ts';
-import { logSafeDiagnostic } from './diagnostics.ts';
-import { SENSITIVE_JSON_HEADERS } from './httpHeaders.ts';
 import {
-  handleTranscriptRequest,
-  MAX_TRANSCRIPT_BODY_BYTES,
-} from './transcriptService.ts';
+  validateYouTubeVideoUrl,
+  createGeminiTranscriptStream,
+  formatGeminiErrorMessage,
+} from '../netlify/functions/transcript.mjs';
 
 declare const process: { env: Record<string, string | undefined>; cwd: () => string };
 
 const MAX_DEV_BODY_BYTES = 16_384;
 
-interface NodeReqLike {
-  method?: string;
-  url?: string;
-  headers: Record<string, string | string[] | undefined>;
-  socket?: { remoteAddress?: string };
-  on: (event: string, listener: (...args: unknown[]) => void) => void;
-  off?: (event: string, listener: (...args: unknown[]) => void) => void;
-  removeListener?: (event: string, listener: (...args: unknown[]) => void) => void;
-  destroy: () => void;
-}
-
-interface NodeResLike {
-  statusCode: number;
-  writableEnded?: boolean;
-  setHeader: (key: string, value: string) => void;
-  end: (body?: string) => void;
-  write: (chunk: string | Uint8Array) => void;
-  on?: (event: string, listener: (...args: unknown[]) => void) => void;
-  off?: (event: string, listener: (...args: unknown[]) => void) => void;
-  removeListener?: (event: string, listener: (...args: unknown[]) => void) => void;
-}
-
-async function readDevEnvLocalValue(
-  mergedEnv: Record<string, string | undefined>,
-  key: string,
-  placeholder?: string
-): Promise<string | undefined> {
-  const existing = mergedEnv[key]?.trim();
-  if (existing && existing !== placeholder) {
-    return existing;
-  }
-  try {
-    const fs = await import('node:fs');
-    if (fs.existsSync('.env.local')) {
-      const envContent = fs.readFileSync('.env.local', 'utf8');
-      const regex = new RegExp(`^${key}=(.+)$`, 'm');
-      const match = envContent.match(regex);
-      const val = match?.[1]?.trim();
-      if (val && val !== placeholder) {
-        return val;
-      }
-    }
-  } catch {
-    // Ignore local .env.local read errors
-  }
-  return undefined;
-}
-
 function readNodeRequestBody(
-  req: NodeReqLike,
+  req: {
+    on: (event: string, listener: (...args: unknown[]) => void) => void;
+    destroy: () => void;
+  },
   maxBytes: number
 ): Promise<{ ok: true; text: string } | { ok: false; tooLarge: boolean }> {
   return new Promise((resolve) => {
@@ -121,73 +78,25 @@ function readNodeRequestBody(
 }
 
 function sendJsonError(
-  res: NodeResLike,
+  res: {
+    statusCode: number;
+    setHeader: (key: string, value: string) => void;
+    end: (body: string) => void;
+  },
   status: number,
   code: string,
   message: string
 ) {
   res.statusCode = status;
-  for (const [key, val] of Object.entries(SENSITIVE_JSON_HEADERS)) {
-    res.setHeader(key, val);
-  }
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.end(JSON.stringify({ error: { code, message } }));
 }
 
-async function sendWebResponse(res: NodeResLike, webRes: Response): Promise<void> {
-  res.statusCode = webRes.status;
-  webRes.headers.forEach((value, key) => {
-    res.setHeader(key, value);
-  });
-  res.end(await webRes.text());
-}
-
 /**
- * Builds Web Headers forwarding only expected non-spoofable headers.
- * Never forwards client-supplied X-Forwarded-For / X-Real-IP headers into the gateway.
- */
-function buildGatewayHeaders(req: NodeReqLike): Headers {
-  const headers = new Headers();
-  const forwardNames = [
-    'content-type',
-    'content-length',
-    'accept',
-    'host',
-    'authorization',
-  ];
-  for (const name of forwardNames) {
-    const val = req.headers[name];
-    if (typeof val === 'string' && val.trim()) {
-      headers.set(name, val);
-    }
-  }
-  return headers;
-}
-
-function attachDisconnectAbort(
-  nodeReq: NodeReqLike,
-  nodeRes: NodeResLike
-): { signal: AbortSignal; cleanup: () => void } {
-  const controller = new AbortController();
-  const onReqAborted = () => controller.abort();
-  const onResClose = () => {
-    if (!nodeRes.writableEnded) {
-      controller.abort();
-    }
-  };
-  nodeReq.on('aborted', onReqAborted);
-  nodeRes.on?.('close', onResClose);
-  const cleanup = () => {
-    if (nodeReq.off) nodeReq.off('aborted', onReqAborted);
-    else nodeReq.removeListener?.('aborted', onReqAborted);
-    if (nodeRes.off) nodeRes.off('close', onResClose);
-    else nodeRes.removeListener?.('close', onResClose);
-  };
-  return { signal: controller.signal, cleanup };
-}
-
-/**
- * Dev-only Vite middleware plugin so /api/* routes share the exact same
- * backend logic and security gateway locally during `npm run dev`
+ * Dev-only Vite middleware plugin so /api/youtube-metadata and
+ * /api/generate-title-description work locally during `npm run dev`
  * without adding Express or extra packages.
  * Reads API keys strictly server-side (never exposed via VITE_*).
  */
@@ -200,33 +109,24 @@ export function youtubeApiDevPlugin(): Plugin {
 
       server.middlewares.use('/api/youtube-metadata', async (req, res) => {
         try {
-          const nodeReq = req as unknown as NodeReqLike;
-          const nodeRes = res as unknown as NodeResLike;
-          const mergedEnv = { ...env, ...process.env };
-          const host = (typeof req.headers.host === 'string' && req.headers.host) || 'localhost:3000';
+          const host = req.headers.host || 'localhost:3000';
           const requestUrl = `http://${host}/api/youtube-metadata${req.url || ''}`;
           const webReq = new Request(requestUrl, {
             method: req.method || 'GET',
-            headers: buildGatewayHeaders(nodeReq),
           });
 
-          const gate = await enforceSecurityGateway(webReq, 'youtube-metadata', {
-            env: mergedEnv,
-            trustedIp: nodeReq.socket?.remoteAddress,
-            allowDevBypass: true,
-          });
-          if (!gate.ok) {
-            await sendWebResponse(nodeRes, gate.response);
-            return;
-          }
+          const apiKey = process.env.YOUTUBE_API_KEY || env.YOUTUBE_API_KEY;
+          const webRes = await handleYouTubeMetadataRequest(webReq, apiKey);
 
-          const apiKey = mergedEnv.YOUTUBE_API_KEY;
-          const webRes = await handleYouTubeMetadataRequest(gate.request, apiKey);
-          await sendWebResponse(nodeRes, webRes);
-        } catch (err) {
-          logSafeDiagnostic('error', 'dev-youtube-metadata', String(err ?? 'Unexpected error'));
+          res.statusCode = webRes.status;
+          webRes.headers.forEach((value, key) => {
+            res.setHeader(key, value);
+          });
+          const body = await webRes.text();
+          res.end(body);
+        } catch {
           sendJsonError(
-            res as unknown as NodeResLike,
+            res,
             500,
             'UPSTREAM_ERROR',
             'Unexpected server error while processing the request.'
@@ -235,43 +135,145 @@ export function youtubeApiDevPlugin(): Plugin {
       });
 
       server.middlewares.use('/api/transcript', async (req, res) => {
-        const nodeReq = req as unknown as NodeReqLike;
-        const nodeRes = res as unknown as NodeResLike;
-        const requestAbort = new AbortController();
-
-        const onReqAborted = () => {
-          requestAbort.abort();
-        };
-        const onResClose = () => {
-          if (!nodeRes.writableEnded) {
-            requestAbort.abort();
+        try {
+          if (req.method === 'OPTIONS') {
+            res.statusCode = 204;
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+            res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+            res.end();
+            return;
           }
-        };
 
-        nodeReq.on('aborted', onReqAborted);
-        nodeRes.on?.('close', onResClose);
+          if (req.method !== 'POST') {
+            sendJsonError(res, 405, 'METHOD_NOT_ALLOWED', 'POST method required.');
+            return;
+          }
 
-        const cleanupListeners = () => {
-          if (nodeReq.off) nodeReq.off('aborted', onReqAborted);
-          else nodeReq.removeListener?.('aborted', onReqAborted);
-          if (nodeRes.off) nodeRes.off('close', onResClose);
-          else nodeRes.removeListener?.('close', onResClose);
-        };
+          const read = await readNodeRequestBody(req, MAX_TRANSCRIPT_REQUEST_BYTES);
+          if (!read.ok) {
+            if (read.tooLarge) {
+              sendJsonError(res, 413, 'PAYLOAD_TOO_LARGE', 'Request body is too large.');
+            } else {
+              sendJsonError(res, 400, 'INVALID_INPUT', 'Unable to read request body.');
+            }
+            return;
+          }
 
+          let body: { url?: string } = {};
+          try {
+            body = JSON.parse(read.text);
+          } catch {
+            sendJsonError(res, 400, 'INVALID_JSON', 'Request body must be valid JSON.');
+            return;
+          }
+
+          const validation = validateYouTubeVideoUrl(body.url);
+          if (!validation.ok) {
+            sendJsonError(res, 400, 'INVALID_URL', validation.error);
+            return;
+          }
+
+          let apiKey =
+            process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
+              ? process.env.GEMINI_API_KEY
+              : '';
+
+          if (!apiKey) {
+            try {
+              const fs = await import('node:fs');
+              if (fs.existsSync('.env.local')) {
+                const envContent = fs.readFileSync('.env.local', 'utf8');
+                const match = envContent.match(/^GEMINI_API_KEY=(.+)$/m);
+                if (match && match[1]?.trim()) {
+                  apiKey = match[1].trim();
+                }
+              }
+            } catch {
+              // Ignore file read error
+            }
+          }
+
+          if (!apiKey) {
+            apiKey = process.env.GEMINI_API_KEY || '';
+          }
+          if (!apiKey || !apiKey.trim()) {
+            sendJsonError(
+              res,
+              500,
+              'MISSING_API_KEY',
+              'GEMINI_API_KEY is not configured on the server.'
+            );
+            return;
+          }
+
+          let responseStream;
+          try {
+            responseStream = await createGeminiTranscriptStream(
+              validation.canonicalUrl,
+              apiKey
+            );
+          } catch (err: unknown) {
+            const message = formatGeminiErrorMessage(err);
+            const status =
+              err && typeof err === 'object' && ('status' in err || 'message' in err)
+                ? String((err as { message?: string }).message || '').includes('403') ||
+                  (err as { status?: number }).status === 403
+                  ? 403
+                  : 502
+                : 502;
+            sendJsonError(res, status, 'TRANSCRIPTION_FAILED', message);
+            return;
+          }
+
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache, no-transform');
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+
+          let aborted = false;
+          req.on('close', () => {
+            aborted = true;
+          });
+
+          try {
+            for await (const chunk of responseStream) {
+              if (aborted) break;
+              if (chunk.text) {
+                res.write(chunk.text);
+              }
+            }
+            res.end();
+          } catch (streamErr: unknown) {
+            if (!aborted) {
+              res.write(`\n[ERROR: ${formatGeminiErrorMessage(streamErr)}]`);
+              res.end();
+            }
+          }
+        } catch {
+          sendJsonError(
+            res,
+            500,
+            'SERVER_ERROR',
+            'Unexpected server error while processing the transcript request.'
+          );
+        }
+      });
+
+      server.middlewares.use('/api/youtube-transcript', async (req, res) => {
         try {
           const method = req.method || 'GET';
-          const mergedEnv = { ...env, ...process.env };
-          const host = (typeof req.headers.host === 'string' && req.headers.host) || 'localhost:3000';
-          const requestUrl = `http://${host}/api/transcript${req.url || ''}`;
+          const host = req.headers.host || 'localhost:3000';
+          const requestUrl = `http://${host}/api/youtube-transcript${req.url || ''}`;
 
           let bodyText: string | undefined;
           if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
-            const read = await readNodeRequestBody(nodeReq, MAX_TRANSCRIPT_BODY_BYTES);
+            const read = await readNodeRequestBody(req, MAX_TRANSCRIPT_REQUEST_BYTES);
             if (!read.ok) {
               if (read.tooLarge) {
-                sendJsonError(nodeRes, 413, 'PAYLOAD_TOO_LARGE', 'Request body exceeds the 4 KB limit.');
+                sendJsonError(res, 413, 'PAYLOAD_TOO_LARGE', 'Request body is too large.');
               } else {
-                sendJsonError(nodeRes, 400, 'INVALID_INPUT', 'Unable to read request body.');
+                sendJsonError(res, 400, 'INVALID_INPUT', 'Unable to read request body.');
               }
               return;
             }
@@ -280,94 +282,49 @@ export function youtubeApiDevPlugin(): Plugin {
 
           const webReq = new Request(requestUrl, {
             method,
-            headers: buildGatewayHeaders(nodeReq),
+            headers: {
+              'Content-Type':
+                typeof req.headers['content-type'] === 'string'
+                  ? req.headers['content-type']
+                  : 'application/json',
+            },
             body: bodyText,
           });
 
-          const gate = await enforceSecurityGateway(webReq, 'transcript', {
-            env: mergedEnv,
-            trustedIp: nodeReq.socket?.remoteAddress,
-            allowDevBypass: true,
-          });
-          if (!gate.ok) {
-            await sendWebResponse(nodeRes, gate.response);
-            return;
-          }
-
-          const devGeminiKey = await readDevEnvLocalValue(
-            mergedEnv,
-            'GEMINI_API_KEY',
-            'MY_GEMINI_API_KEY'
-          );
-          const devYoutubeKey = await readDevEnvLocalValue(mergedEnv, 'YOUTUBE_API_KEY');
-
-          const webRes = await handleTranscriptRequest(gate.request, {
-            geminiApiKey: devGeminiKey,
-            youtubeApiKey: devYoutubeKey,
-            env: mergedEnv,
-            abortSignal: requestAbort.signal,
+          const mergedEnv = { ...env, ...process.env };
+          const webRes = await handleYouTubeTranscriptRequest(webReq, {
+            supadataApiKey: mergedEnv.SUPADATA_API_KEY,
           });
 
-          if (!webRes.body) {
-            await sendWebResponse(nodeRes, webRes);
-            return;
-          }
-
-          nodeRes.statusCode = webRes.status;
+          res.statusCode = webRes.status;
           webRes.headers.forEach((value, key) => {
-            nodeRes.setHeader(key, value);
+            res.setHeader(key, value);
           });
-
-          const reader = webRes.body.getReader();
-          try {
-            while (true) {
-              if (requestAbort.signal.aborted) {
-                await reader.cancel().catch(() => {});
-                break;
-              }
-              const { done, value } = await reader.read();
-              if (done) break;
-              if (value && value.byteLength > 0 && !nodeRes.writableEnded) {
-                nodeRes.write(value);
-              }
-            }
-          } finally {
-            if (!nodeRes.writableEnded) {
-              nodeRes.end();
-            }
-          }
-        } catch (err) {
-          logSafeDiagnostic('error', 'dev-transcript', String(err ?? 'Unexpected error'));
-          if (!nodeRes.writableEnded) {
-            sendJsonError(
-              nodeRes,
-              500,
-              'SERVER_ERROR',
-              'Unexpected server error while processing the transcript request.'
-            );
-          }
-        } finally {
-          cleanupListeners();
+          res.end(await webRes.text());
+        } catch {
+          sendJsonError(
+            res,
+            500,
+            'PROVIDER_ERROR',
+            'Unexpected server error while retrieving transcript.'
+          );
         }
       });
 
       server.middlewares.use('/api/generate-title-description', async (req, res) => {
-        const nodeReq = req as unknown as NodeReqLike;
-        const nodeRes = res as unknown as NodeResLike;
-        const disconnect = attachDisconnectAbort(nodeReq, nodeRes);
         try {
           const method = req.method || 'GET';
-          const host = (typeof req.headers.host === 'string' && req.headers.host) || 'localhost:3000';
+          const host = req.headers.host || 'localhost:3000';
           const requestUrl = `http://${host}/api/generate-title-description${req.url || ''}`;
 
           let bodyText: string | undefined;
           if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
-            const read = await readNodeRequestBody(nodeReq, MAX_DEV_BODY_BYTES);
+            const read = await readNodeRequestBody(req, MAX_DEV_BODY_BYTES);
             if (!read.ok) {
               if (read.tooLarge) {
-                sendJsonError(nodeRes, 413, 'PAYLOAD_TOO_LARGE', 'Request body is too large.');
+                sendJsonError(res, 413, 'PAYLOAD_TOO_LARGE', 'Request body is too large.');
               } else {
-                sendJsonError(nodeRes, 400, 'INVALID_INPUT', 'Unable to read request body.');
+                sendJsonError(res, 400, 'INVALID_INPUT', 'Unable to read request body.');
               }
               return;
             }
@@ -376,65 +333,57 @@ export function youtubeApiDevPlugin(): Plugin {
 
           const webReq = new Request(requestUrl, {
             method,
-            headers: buildGatewayHeaders(nodeReq),
+            headers: {
+              'Content-Type':
+                typeof req.headers['content-type'] === 'string'
+                  ? req.headers['content-type']
+                  : 'application/json',
+            },
             body: bodyText,
-            signal: disconnect.signal,
           });
 
           const mergedEnv = { ...env, ...process.env };
-          const gate = await enforceSecurityGateway(webReq, 'generate-title-description', {
-            env: mergedEnv,
-            trustedIp: nodeReq.socket?.remoteAddress,
-            allowDevBypass: true,
-          });
-          if (!gate.ok) {
-            await sendWebResponse(nodeRes, gate.response);
-            return;
-          }
-
-          const webRes = await handleTitleDescriptionRequest(gate.request, {
+          const webRes = await handleTitleDescriptionRequest(webReq, {
             geminiApiKey: mergedEnv.GEMINI_API_KEY,
             groqApiKey: mergedEnv.GROQ_API_KEY,
             routingPolicy: readRoutingPolicyFromEnv(mergedEnv),
           });
-          await sendWebResponse(nodeRes, webRes);
-        } catch (err) {
-          logSafeDiagnostic('error', 'dev-title-desc', String(err ?? 'Unexpected error'));
-          if (!nodeRes.writableEnded) {
-            sendJsonError(
-              nodeRes,
-              500,
-              'PROVIDER_ERROR',
-              'Unexpected server error while generating titles and description.'
-            );
-          }
-        } finally {
-          disconnect.cleanup();
+
+          res.statusCode = webRes.status;
+          webRes.headers.forEach((value, key) => {
+            res.setHeader(key, value);
+          });
+          const responseBody = await webRes.text();
+          res.end(responseBody);
+        } catch {
+          sendJsonError(
+            res,
+            500,
+            'PROVIDER_ERROR',
+            'Unexpected server error while generating titles and description.'
+          );
         }
       });
 
       server.middlewares.use('/api/summarize-transcript', async (req, res) => {
-        const nodeReq = req as unknown as NodeReqLike;
-        const nodeRes = res as unknown as NodeResLike;
-        const disconnect = attachDisconnectAbort(nodeReq, nodeRes);
         try {
           const method = req.method || 'GET';
-          const host = (typeof req.headers.host === 'string' && req.headers.host) || 'localhost:3000';
+          const host = req.headers.host || 'localhost:3000';
           const requestUrl = `http://${host}/api/summarize-transcript${req.url || ''}`;
 
           let bodyText: string | undefined;
           if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
-            const read = await readNodeRequestBody(nodeReq, MAX_SUMMARIZE_BODY_BYTES);
+            const read = await readNodeRequestBody(req, MAX_SUMMARIZE_BODY_BYTES);
             if (!read.ok) {
               if (read.tooLarge) {
                 sendJsonError(
-                  nodeRes,
+                  res,
                   413,
                   'PAYLOAD_TOO_LARGE',
                   'Transcript request exceeds the maximum supported size (48,000 characters).'
                 );
               } else {
-                sendJsonError(nodeRes, 400, 'INVALID_INPUT', 'Unable to read request body.');
+                sendJsonError(res, 400, 'INVALID_INPUT', 'Unable to read request body.');
               }
               return;
             }
@@ -443,61 +392,52 @@ export function youtubeApiDevPlugin(): Plugin {
 
           const webReq = new Request(requestUrl, {
             method,
-            headers: buildGatewayHeaders(nodeReq),
+            headers: {
+              'Content-Type':
+                typeof req.headers['content-type'] === 'string'
+                  ? req.headers['content-type']
+                  : 'application/json',
+            },
             body: bodyText,
-            signal: disconnect.signal,
           });
 
           const mergedEnv = { ...env, ...process.env };
-          const gate = await enforceSecurityGateway(webReq, 'summarize-transcript', {
-            env: mergedEnv,
-            trustedIp: nodeReq.socket?.remoteAddress,
-            allowDevBypass: true,
-          });
-          if (!gate.ok) {
-            await sendWebResponse(nodeRes, gate.response);
-            return;
-          }
-
-          const webRes = await handleSummarizeTranscriptRequest(gate.request, {
+          const webRes = await handleSummarizeTranscriptRequest(webReq, {
             geminiApiKey: mergedEnv.GEMINI_API_KEY,
             groqApiKey: mergedEnv.GROQ_API_KEY,
             routingPolicy: readRoutingPolicyFromEnv(mergedEnv),
-            env: mergedEnv,
           });
-          await sendWebResponse(nodeRes, webRes);
-        } catch (err) {
-          logSafeDiagnostic('error', 'dev-summarize', String(err ?? 'Unexpected error'));
-          if (!nodeRes.writableEnded) {
-            sendJsonError(
-              nodeRes,
-              500,
-              'PROVIDER_ERROR',
-              'Unexpected server error while summarizing transcript.'
-            );
-          }
-        } finally {
-          disconnect.cleanup();
+
+          res.statusCode = webRes.status;
+          webRes.headers.forEach((value, key) => {
+            res.setHeader(key, value);
+          });
+          const responseBody = await webRes.text();
+          res.end(responseBody);
+        } catch {
+          sendJsonError(
+            res,
+            500,
+            'PROVIDER_ERROR',
+            'Unexpected server error while summarizing transcript.'
+          );
         }
       });
 
       server.middlewares.use('/api/generate-tags', async (req, res) => {
-        const nodeReq = req as unknown as NodeReqLike;
-        const nodeRes = res as unknown as NodeResLike;
-        const disconnect = attachDisconnectAbort(nodeReq, nodeRes);
         try {
           const method = req.method || 'GET';
-          const host = (typeof req.headers.host === 'string' && req.headers.host) || 'localhost:3000';
+          const host = req.headers.host || 'localhost:3000';
           const requestUrl = `http://${host}/api/generate-tags${req.url || ''}`;
 
           let bodyText: string | undefined;
           if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
-            const read = await readNodeRequestBody(nodeReq, MAX_TAGS_BODY_BYTES);
+            const read = await readNodeRequestBody(req, MAX_TAGS_BODY_BYTES);
             if (!read.ok) {
               if (read.tooLarge) {
-                sendJsonError(nodeRes, 413, 'PAYLOAD_TOO_LARGE', 'Request body is too large.');
+                sendJsonError(res, 413, 'PAYLOAD_TOO_LARGE', 'Request body is too large.');
               } else {
-                sendJsonError(nodeRes, 400, 'INVALID_INPUT', 'Unable to read request body.');
+                sendJsonError(res, 400, 'INVALID_INPUT', 'Unable to read request body.');
               }
               return;
             }
@@ -506,78 +446,67 @@ export function youtubeApiDevPlugin(): Plugin {
 
           const webReq = new Request(requestUrl, {
             method,
-            headers: buildGatewayHeaders(nodeReq),
+            headers: {
+              'Content-Type':
+                typeof req.headers['content-type'] === 'string'
+                  ? req.headers['content-type']
+                  : 'application/json',
+            },
             body: bodyText,
-            signal: disconnect.signal,
           });
 
           const mergedEnv = { ...env, ...process.env };
-          const gate = await enforceSecurityGateway(webReq, 'generate-tags', {
-            env: mergedEnv,
-            trustedIp: nodeReq.socket?.remoteAddress,
-            allowDevBypass: true,
-          });
-          if (!gate.ok) {
-            await sendWebResponse(nodeRes, gate.response);
-            return;
-          }
-
-          const webRes = await handleGenerateTagsRequest(gate.request, {
+          const webRes = await handleGenerateTagsRequest(webReq, {
             geminiApiKey: mergedEnv.GEMINI_API_KEY,
             groqApiKey: mergedEnv.GROQ_API_KEY,
             routingPolicy: readRoutingPolicyFromEnv(mergedEnv),
           });
-          await sendWebResponse(nodeRes, webRes);
-        } catch (err) {
-          logSafeDiagnostic('error', 'dev-generate-tags', String(err ?? 'Unexpected error'));
-          if (!nodeRes.writableEnded) {
-            sendJsonError(
-              nodeRes,
-              500,
-              'PROVIDER_ERROR',
-              'Unexpected server error while generating tags.'
-            );
-          }
-        } finally {
-          disconnect.cleanup();
+
+          res.statusCode = webRes.status;
+          webRes.headers.forEach((value, key) => {
+            res.setHeader(key, value);
+          });
+          const responseBody = await webRes.text();
+          res.end(responseBody);
+        } catch {
+          sendJsonError(
+            res,
+            500,
+            'PROVIDER_ERROR',
+            'Unexpected server error while generating tags.'
+          );
         }
       });
 
       server.middlewares.use('/api/admin/ai-status', async (req, res) => {
-        const nodeReq = req as unknown as NodeReqLike;
-        const nodeRes = res as unknown as NodeResLike;
         try {
           const mergedEnv = { ...env, ...process.env };
-          const host = (typeof req.headers.host === 'string' && req.headers.host) || 'localhost:3000';
+          const host = req.headers.host || 'localhost:3000';
           const requestUrl = `http://${host}/api/admin/ai-status${req.url || ''}`;
+          const headers = new Headers();
+          if (typeof req.headers.authorization === 'string') {
+            headers.set('authorization', req.headers.authorization);
+          }
           const webReq = new Request(requestUrl, {
             method: req.method || 'GET',
-            headers: buildGatewayHeaders(nodeReq),
+            headers,
           });
 
-          const gate = await enforceSecurityGateway(webReq, 'admin-ai-status', {
-            env: mergedEnv,
-            trustedIp: nodeReq.socket?.remoteAddress,
-            allowDevBypass: true,
-          });
-          if (!gate.ok) {
-            await sendWebResponse(nodeRes, gate.response);
-            return;
-          }
-
-          const webRes = await handleAiStatusRequest(gate.request, {
+          const webRes = await handleAiStatusRequest(webReq, {
             adminToken: mergedEnv.AI_ADMIN_TOKEN,
             geminiApiKey: mergedEnv.GEMINI_API_KEY,
             groqApiKey: mergedEnv.GROQ_API_KEY,
             env: mergedEnv,
-            trustedIp: nodeReq.socket?.remoteAddress,
-            allowDevBypass: true,
           });
-          await sendWebResponse(nodeRes, webRes);
-        } catch (err) {
-          logSafeDiagnostic('error', 'dev-admin-ai-status', String(err ?? 'Unexpected error'));
+
+          res.statusCode = webRes.status;
+          webRes.headers.forEach((value, key) => {
+            res.setHeader(key, value);
+          });
+          res.end(await webRes.text());
+        } catch {
           sendJsonError(
-            nodeRes,
+            res,
             500,
             'PROVIDER_ERROR',
             'Unexpected server error while generating AI status report.'

@@ -1,17 +1,11 @@
 import {
-  BUFFERED_DISCOVERY_MAX_MS,
-  BUFFERED_ROUTE_MAX_TOTAL_MS,
-  BUFFERED_ROUTE_PER_ATTEMPT_TIMEOUT_MS,
+  DEFAULT_PROVIDER_TIMEOUT_MS,
   executeWithAiFailover,
   GEMINI_MODEL,
   GROQ_MODEL,
   stripJsonFences,
-  UNTRUSTED_INPUT_SECURITY_RULE,
-  wrapUntrustedInput,
 } from './aiProvider.ts';
-import { SENSITIVE_JSON_HEADERS } from './httpHeaders.ts';
 import type { ModelRoutingPolicy } from './modelRegistry.ts';
-import { readRequestTextWithByteLimit } from './securityGuard.ts';
 
 export { GEMINI_MODEL, GROQ_MODEL };
 
@@ -41,7 +35,11 @@ export interface GenerateTagsData {
   totalChars: number;
 }
 
-export type GenerateTagsResponse = GenerateTagsData;
+export interface GenerateTagsResponse extends GenerateTagsData {
+  provider: 'gemini' | 'groq';
+  model: string;
+  fallbackUsed: boolean;
+}
 
 export type GenerateTagsErrorCode =
   | 'METHOD_NOT_ALLOWED'
@@ -72,7 +70,9 @@ export interface GenerateTagsConfig {
 }
 
 const JSON_HEADERS = {
-  ...SENSITIVE_JSON_HEADERS,
+  'Content-Type': 'application/json; charset=utf-8',
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
 };
 
 function jsonResponse(body: GenerateTagsResponse | GenerateTagsErrorBody, status: number): Response {
@@ -189,8 +189,6 @@ function buildSystemInstruction(): string {
     'You are an expert YouTube search and metadata strategist.',
     'Generate genuinely relevant, specific YouTube tags based on deep understanding of the video topic and working title—never just split words into repetitive templates.',
     '',
-    UNTRUSTED_INPUT_SECURITY_RULE,
-    '',
     'RULES:',
     '1. Understand the real subject, audience, domain terminology, synonyms, closely related concepts, and natural search queries viewers actually type.',
     '2. Every tag MUST be directly relevant to the submitted topic. Never add unrelated popular/trending tags such as "viral", "trending", "fyp", "subscribe", "must watch", "youtube video", or unrelated niches.',
@@ -211,10 +209,8 @@ function buildSystemInstruction(): string {
 
 function buildUserPrompt(input: GenerateTagsInput): string {
   const parts = [
-    wrapUntrustedInput('topic', input.topic),
-    input.title
-      ? wrapUntrustedInput('working_title', input.title)
-      : 'Optional working title: (none provided)',
+    `Video topic / main focus: ${input.topic}`,
+    input.title ? `Optional working title: ${input.title}` : 'Optional working title: (none provided)',
   ];
 
   if (input.regenerate) {
@@ -225,13 +221,12 @@ function buildUserPrompt(input: GenerateTagsInput): string {
 
   if (input.avoidTags.length > 0) {
     parts.push(
-      'Try to replace or diversify beyond these previously suggested tags where natural synonyms exist:\n' +
-        wrapUntrustedInput('avoid_tags', input.avoidTags.join(', '))
+      `Try to replace or diversify beyond these previously suggested tags where natural synonyms exist: ${input.avoidTags.join(', ')}`
     );
   }
 
   parts.push(
-    'Return 4–6 primaryTags, 4–6 supportingTags, 4–6 longTailTags (no duplicates across groups) strictly based on the delimited data above, plus a brief `strategy` explanation.'
+    'Return 4–6 primaryTags, 4–6 supportingTags, 4–6 longTailTags (no duplicates across groups), plus a brief `strategy` explanation.'
   );
 
   return parts.join('\n\n');
@@ -334,17 +329,28 @@ export async function handleGenerateTagsRequest(
     return errorResponse('METHOD_NOT_ALLOWED', 'Only POST requests are allowed.', 405);
   }
 
-  const readResult = await readRequestTextWithByteLimit(request, MAX_TAGS_BODY_BYTES);
-  if (!readResult.ok) {
-    if (readResult.reason === 'too_large') {
+  const contentLengthHeader = request.headers.get('content-length');
+  if (contentLengthHeader) {
+    const contentLength = Number(contentLengthHeader);
+    if (Number.isFinite(contentLength) && contentLength > MAX_TAGS_BODY_BYTES) {
       return errorResponse('PAYLOAD_TOO_LARGE', 'Request body is too large.', 413);
     }
+  }
+
+  let rawBodyText: string;
+  try {
+    rawBodyText = await request.text();
+  } catch {
     return errorResponse('INVALID_INPUT', 'Unable to read request body.', 400);
+  }
+
+  if (rawBodyText.length > MAX_TAGS_BODY_BYTES) {
+    return errorResponse('PAYLOAD_TOO_LARGE', 'Request body is too large.', 413);
   }
 
   let rawJson: unknown;
   try {
-    rawJson = JSON.parse(readResult.text);
+    rawJson = JSON.parse(rawBodyText);
   } catch {
     return errorResponse('INVALID_INPUT', 'Request body must be valid JSON.', 400);
   }
@@ -371,10 +377,7 @@ export async function handleGenerateTagsRequest(
     groqMaxTokens: 1400,
     groqTemperature: input.regenerate ? 0.8 : 0.55,
     regenerate: input.regenerate,
-    timeoutMs: BUFFERED_ROUTE_PER_ATTEMPT_TIMEOUT_MS,
-    maxTotalDurationMs: BUFFERED_ROUTE_MAX_TOTAL_MS,
-    maxDiscoveryMs: BUFFERED_DISCOVERY_MAX_MS,
-    signal: request.signal,
+    timeoutMs: DEFAULT_PROVIDER_TIMEOUT_MS,
     validate: validateGeneratedTagsOutput,
     callGeminiOverride: config._testOverrides?.callGemini,
     callGroqOverride: config._testOverrides?.callGroq,
@@ -387,6 +390,9 @@ export async function handleGenerateTagsRequest(
   return jsonResponse(
     {
       ...outcome.result.data,
+      provider: outcome.result.provider,
+      model: outcome.result.model,
+      fallbackUsed: outcome.result.fallbackUsed,
     },
     200
   );

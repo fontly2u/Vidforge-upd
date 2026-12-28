@@ -1,17 +1,11 @@
 import {
-  BUFFERED_DISCOVERY_MAX_MS,
-  BUFFERED_ROUTE_MAX_TOTAL_MS,
-  BUFFERED_ROUTE_PER_ATTEMPT_TIMEOUT_MS,
+  DEFAULT_PROVIDER_TIMEOUT_MS,
   executeWithAiFailover,
   GEMINI_MODEL,
   GROQ_MODEL,
   stripJsonFences,
-  UNTRUSTED_INPUT_SECURITY_RULE,
-  wrapUntrustedInput,
 } from './aiProvider.ts';
-import { SENSITIVE_JSON_HEADERS } from './httpHeaders.ts';
 import type { ModelRoutingPolicy } from './modelRegistry.ts';
-import { readRequestTextWithByteLimit } from './securityGuard.ts';
 
 export { GEMINI_MODEL, GROQ_MODEL };
 
@@ -67,6 +61,9 @@ export interface TitleDescriptionResult {
   titles: GeneratedTitleSuggestion[];
   description: string;
   hashtags: string[];
+  provider: 'gemini' | 'groq';
+  model: string;
+  fallbackUsed: boolean;
 }
 
 export type TitleDescErrorCode =
@@ -108,7 +105,9 @@ export interface ProviderConfig {
 }
 
 const JSON_HEADERS = {
-  ...SENSITIVE_JSON_HEADERS,
+  'Content-Type': 'application/json; charset=utf-8',
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
 };
 
 function jsonResponse(body: TitleDescriptionResult | TitleDescErrorBody, status: number): Response {
@@ -261,8 +260,6 @@ function buildSystemInstruction(input: TitleDescriptionRequestInput): string {
     'You are an expert YouTube editorial strategist and copywriter.',
     'Analyze the submitted video information deeply before writing anything—never plug keywords into generic fill-in-the-blank title templates.',
     '',
-    UNTRUSTED_INPUT_SECURITY_RULE,
-    '',
     'CRITICAL RULES:',
     '1. Ground every claim strictly in the supplied video topic, summary, audience, category, tone, and keywords.',
     '2. Do NOT use misleading clickbait, fake urgency, exaggerated promises, ALL-CAPS shouting, or repetitive sentence openers.',
@@ -311,14 +308,12 @@ function buildSystemInstruction(input: TitleDescriptionRequestInput): string {
 
 function buildUserPrompt(input: TitleDescriptionRequestInput): string {
   const parts = [
-    wrapUntrustedInput('topic', input.topic),
-    wrapUntrustedInput('summary', input.summary),
-    wrapUntrustedInput('audience', input.audience),
-    wrapUntrustedInput('category', input.category),
-    wrapUntrustedInput('tone', input.tone),
-    input.keywords
-      ? wrapUntrustedInput('keywords', input.keywords)
-      : 'Optional keywords: (none specified — derive natural keywords from the topic and summary)',
+    `Video topic: ${input.topic}`,
+    `Video summary / key takeaways:\n${input.summary}`,
+    `Target audience: ${input.audience}`,
+    `Content category: ${input.category}`,
+    `Desired tone: ${input.tone}`,
+    `Optional keywords: ${input.keywords || '(none specified — derive natural keywords from the topic and summary)'}`,
     `User supplied timestamps: ${input.hasUserTimestamps ? 'Yes — preserve exact provided timestamps only.' : 'No — include ZERO timestamps.'}`,
   ];
 
@@ -331,12 +326,12 @@ function buildUserPrompt(input: TitleDescriptionRequestInput): string {
   if (input.avoidTitles.length > 0) {
     parts.push(
       'Do NOT repeat or closely paraphrase any of these previously generated titles:\n' +
-        wrapUntrustedInput('avoid_titles', input.avoidTitles.map((t) => `- ${t}`).join('\n'))
+        input.avoidTitles.map((t) => `- ${t}`).join('\n')
     );
   }
 
   parts.push(
-    'Now analyze the delimited user data above first (fill `analysis`), then generate EXACTLY 10 distinct titles (`titles`), one complete grounded `description`, and 3–8 `hashtags`.'
+    'Now analyze the video first (fill `analysis`), then generate EXACTLY 10 distinct titles (`titles`), one complete grounded `description`, and 3–8 `hashtags`.'
   );
 
   return parts.join('\n\n');
@@ -363,7 +358,7 @@ function asCleanString(value: unknown, maxLen: number): string {
 export function validateAndNormalizeOutput(
   rawText: string,
   input: TitleDescriptionRequestInput
-): { ok: true; data: TitleDescriptionResult } | { ok: false; reason: string } {
+): { ok: true; data: Omit<TitleDescriptionResult, 'provider' | 'model' | 'fallbackUsed'> } | { ok: false; reason: string } {
   if (!rawText || typeof rawText !== 'string') {
     return { ok: false, reason: 'Empty model output.' };
   }
@@ -517,17 +512,28 @@ export async function handleTitleDescriptionRequest(
     return errorResponse('METHOD_NOT_ALLOWED', 'Only POST requests are allowed.', 405);
   }
 
-  const readResult = await readRequestTextWithByteLimit(request, MAX_REQUEST_BODY_BYTES);
-  if (!readResult.ok) {
-    if (readResult.reason === 'too_large') {
+  const contentLengthHeader = request.headers.get('content-length');
+  if (contentLengthHeader) {
+    const contentLength = Number(contentLengthHeader);
+    if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BODY_BYTES) {
       return errorResponse('PAYLOAD_TOO_LARGE', 'Request body is too large.', 413);
     }
+  }
+
+  let rawBodyText: string;
+  try {
+    rawBodyText = await request.text();
+  } catch {
     return errorResponse('INVALID_INPUT', 'Unable to read request body.', 400);
+  }
+
+  if (rawBodyText.length > MAX_REQUEST_BODY_BYTES) {
+    return errorResponse('PAYLOAD_TOO_LARGE', 'Request body is too large.', 413);
   }
 
   let rawJson: unknown;
   try {
-    rawJson = JSON.parse(readResult.text);
+    rawJson = JSON.parse(rawBodyText);
   } catch {
     return errorResponse('INVALID_INPUT', 'Request body must be valid JSON.', 400);
   }
@@ -554,10 +560,7 @@ export async function handleTitleDescriptionRequest(
     groqMaxTokens: GROQ_MAX_OUTPUT_TOKENS,
     groqTemperature: input.regenerate ? 0.85 : 0.65,
     regenerate: input.regenerate,
-    timeoutMs: BUFFERED_ROUTE_PER_ATTEMPT_TIMEOUT_MS,
-    maxTotalDurationMs: BUFFERED_ROUTE_MAX_TOTAL_MS,
-    maxDiscoveryMs: BUFFERED_DISCOVERY_MAX_MS,
-    signal: request.signal,
+    timeoutMs: DEFAULT_PROVIDER_TIMEOUT_MS,
     validate: (rawOutput) => validateAndNormalizeOutput(rawOutput, input),
     callGeminiOverride: config._testOverrides?.callGemini
       ? (sys, usr, key) => config._testOverrides!.callGemini!(input, sys, usr, key)
@@ -574,6 +577,9 @@ export async function handleTitleDescriptionRequest(
   return jsonResponse(
     {
       ...outcome.result.data,
+      provider: outcome.result.provider,
+      model: outcome.result.model,
+      fallbackUsed: outcome.result.fallbackUsed,
     },
     200
   );

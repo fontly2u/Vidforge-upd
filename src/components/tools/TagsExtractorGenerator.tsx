@@ -36,6 +36,9 @@ interface GeneratedTagsResponse {
   };
   strategy: string;
   totalChars: number;
+  provider: 'gemini' | 'groq';
+  model: string;
+  fallbackUsed: boolean;
 }
 
 interface TagsExtractorGeneratorProps {
@@ -151,14 +154,12 @@ export const TagsExtractorGenerator: React.FC<TagsExtractorGeneratorProps> = ({
     setCopiedGenerated(false);
 
     try {
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      };
-
       const response = await fetch('/api/generate-tags', {
         method: 'POST',
-        headers,
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
         body: JSON.stringify({
           topic: cleanTopic,
           title: cleanTitle,

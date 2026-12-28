@@ -1,17 +1,11 @@
 import {
-  BUFFERED_ROUTE_MAX_TOTAL_MS,
-  createAiExecutionBudget,
   DEFAULT_PROVIDER_TIMEOUT_MS,
   executeWithAiFailover,
   GEMINI_MODEL,
   GROQ_MODEL,
   stripJsonFences,
-  UNTRUSTED_INPUT_SECURITY_RULE,
-  wrapUntrustedInput,
 } from './aiProvider.ts';
-import { BASE_API_SECURITY_HEADERS, SENSITIVE_JSON_HEADERS } from './httpHeaders.ts';
 import type { ModelRoutingPolicy } from './modelRegistry.ts';
-import { readRequestTextWithByteLimit } from './securityGuard.ts';
 
 export { GEMINI_MODEL, GROQ_MODEL };
 
@@ -20,9 +14,7 @@ export const SINGLE_PASS_MAX_CHARS = 12_000;
 export const CHUNK_TARGET_CHARS = 10_000;
 export const MAX_CHUNKS = 5;
 export const MAX_TRANSCRIPT_CHARS = 48_000;
-export const MAX_SUMMARIZE_BODY_BYTES = 200_000;
-export const DEFAULT_SUMMARIZE_MAX_TOTAL_MS = 24_000;
-export const DEFAULT_SUMMARIZE_MAX_MODEL_CALLS = 8;
+export const MAX_SUMMARIZE_BODY_BYTES = 80_000;
 
 export interface DetailedSection {
   heading: string;
@@ -48,6 +40,9 @@ export interface TranscriptSummaryResponse extends TranscriptSummaryData {
   timestampsAvailable: boolean;
   chunked: boolean;
   chunksProcessed: number;
+  provider: 'gemini' | 'groq';
+  model: string;
+  fallbackUsed: boolean;
 }
 
 export type SummarizeErrorCode =
@@ -59,8 +54,7 @@ export type SummarizeErrorCode =
   | 'PROVIDER_RATE_LIMIT'
   | 'PROVIDER_TIMEOUT'
   | 'PROVIDER_ERROR'
-  | 'INVALID_MODEL_OUTPUT'
-  | 'REQUEST_CANCELLED';
+  | 'INVALID_MODEL_OUTPUT';
 
 export interface SummarizeErrorBody {
   error: {
@@ -73,9 +67,6 @@ export interface SummarizeConfig {
   geminiApiKey?: string;
   groqApiKey?: string;
   routingPolicy?: ModelRoutingPolicy;
-  env?: Record<string, string | undefined>;
-  maxTotalMs?: number;
-  maxModelCalls?: number;
   /** Optional dependency injection hooks used strictly for automated unit tests. */
   _testOverrides?: {
     callGemini?: (systemInstruction: string, userPrompt: string, apiKey: string) => Promise<string>;
@@ -83,42 +74,10 @@ export interface SummarizeConfig {
   };
 }
 
-function parseBoundedInt(
-  raw: string | undefined,
-  fallback: number,
-  min: number,
-  max: number
-): number {
-  if (!raw || !raw.trim()) return fallback;
-  const parsed = Number.parseInt(raw.trim(), 10);
-  if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
-    return fallback;
-  }
-  return parsed;
-}
-
-export function resolveSummarizeMaxTotalMs(
-  env?: Record<string, string | undefined>,
-  explicitOverride?: number
-): number {
-  if (typeof explicitOverride === 'number' && Number.isFinite(explicitOverride) && explicitOverride >= 500) {
-    return Math.min(90_000, Math.round(explicitOverride));
-  }
-  return parseBoundedInt(env?.SUMMARIZE_MAX_TOTAL_MS, DEFAULT_SUMMARIZE_MAX_TOTAL_MS, 5_000, 90_000);
-}
-
-export function resolveSummarizeMaxModelCalls(
-  env?: Record<string, string | undefined>,
-  explicitOverride?: number
-): number {
-  if (typeof explicitOverride === 'number' && Number.isFinite(explicitOverride) && explicitOverride >= 1) {
-    return Math.min(16, Math.round(explicitOverride));
-  }
-  return parseBoundedInt(env?.SUMMARIZE_MAX_MODEL_CALLS, DEFAULT_SUMMARIZE_MAX_MODEL_CALLS, 2, 16);
-}
-
 const JSON_HEADERS = {
-  ...SENSITIVE_JSON_HEADERS,
+  'Content-Type': 'application/json; charset=utf-8',
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
 };
 
 function jsonResponse(body: TranscriptSummaryResponse | SummarizeErrorBody, status: number): Response {
@@ -328,7 +287,6 @@ function buildChunkSystemInstruction(hasTimestamps: boolean): string {
 
   return [
     'You are an accurate transcript analyst extracting a lossless structured digest for one sequential chunk of a longer transcript.',
-    UNTRUSTED_INPUT_SECURITY_RULE,
     'Keep every important name, number, statistic, argument, step, recipe measurement, date, or conclusion found in this chunk.',
     'Do NOT add outside knowledge, opinions, or unsupported claims. Do NOT repeat the same point.',
     tsInstruction,
@@ -355,8 +313,6 @@ function buildFinalSystemInstruction(hasTimestamps: boolean, isSynthesized: bool
   return [
     `You are an expert editorial summarizer analyzing ${sourceLabel}.`,
     'Your job is to produce an accurate, faithful, readable, multi-format summary strictly grounded in the provided text.',
-    '',
-    UNTRUSTED_INPUT_SECURITY_RULE,
     '',
     'STRICT ACCURACY RULES:',
     '1. Understand the whole text first and identify its real central subject.',
@@ -540,7 +496,7 @@ export function validateFinalSummary(
       if (!key || !allowedTimestamps.has(key)) {
         return {
           ok: false,
-          reason: 'Model returned a chapter timestamp not present in the source transcript.',
+          reason: `Model returned chapter timestamp "${c.timestamp}" not present in the source transcript.`,
         };
       }
       chapters.push({ timestamp: formatCanonicalTimestamp(c.timestamp), title, description });
@@ -576,21 +532,36 @@ export async function handleSummarizeTranscriptRequest(
     return errorResponse('METHOD_NOT_ALLOWED', 'Only POST requests are allowed.', 405);
   }
 
-  const readResult = await readRequestTextWithByteLimit(request, MAX_SUMMARIZE_BODY_BYTES);
-  if (!readResult.ok) {
-    if (readResult.reason === 'too_large') {
+  const contentLengthHeader = request.headers.get('content-length');
+  if (contentLengthHeader) {
+    const contentLength = Number(contentLengthHeader);
+    if (Number.isFinite(contentLength) && contentLength > MAX_SUMMARIZE_BODY_BYTES) {
       return errorResponse(
         'PAYLOAD_TOO_LARGE',
         `Request exceeds maximum supported size. Please keep transcripts under ${MAX_TRANSCRIPT_CHARS.toLocaleString()} characters.`,
         413
       );
     }
+  }
+
+  let rawBodyText: string;
+  try {
+    rawBodyText = await request.text();
+  } catch {
     return errorResponse('INVALID_INPUT', 'Unable to read request body.', 400);
+  }
+
+  if (rawBodyText.length > MAX_SUMMARIZE_BODY_BYTES) {
+    return errorResponse(
+      'PAYLOAD_TOO_LARGE',
+      `Request exceeds maximum supported size. Please keep transcripts under ${MAX_TRANSCRIPT_CHARS.toLocaleString()} characters.`,
+      413
+    );
   }
 
   let rawJson: unknown;
   try {
-    rawJson = JSON.parse(readResult.text);
+    rawJson = JSON.parse(rawBodyText);
   } catch {
     return errorResponse('INVALID_INPUT', 'Request body must be valid JSON.', 400);
   }
@@ -631,413 +602,183 @@ export async function handleSummarizeTranscriptRequest(
     );
   }
 
-  const hasAnyAiKey = Boolean(
-    (config.geminiApiKey && config.geminiApiKey.trim()) ||
-      (config.groqApiKey && config.groqApiKey.trim()) ||
-      config._testOverrides?.callGemini ||
-      config._testOverrides?.callGroq
-  );
-  if (!hasAnyAiKey) {
-    return errorResponse(
-      'MISSING_CONFIG',
-      'The summarization service is temporarily unavailable on the server.',
-      503
-    );
-  }
+  let usedProvider: 'gemini' | 'groq' = 'gemini';
+  let usedModel: string = GEMINI_MODEL;
+  let usedFallback = false;
 
-  if (request.signal?.aborted) {
-    return errorResponse('REQUEST_CANCELLED', 'Request was cancelled.', 499);
-  }
-
-  const wantsNdjson = (request.headers.get('accept') || '')
-    .toLowerCase()
-    .includes('application/x-ndjson');
-
-  const rawMaxTotalMs = resolveSummarizeMaxTotalMs(config.env, config.maxTotalMs);
-  // Buffered JSON responses must finish within Netlify's 20s initial response-header deadline;
-  // NDJSON streaming responses flush headers immediately and use the full configured budget.
-  const maxTotalMs = wantsNdjson
-    ? rawMaxTotalMs
-    : Math.min(rawMaxTotalMs, BUFFERED_ROUTE_MAX_TOTAL_MS);
-  const maxModelCalls = resolveSummarizeMaxModelCalls(config.env, config.maxModelCalls);
-
-  const requestController = new AbortController();
-  let clientCancelled = false;
-  let timedOut = false;
-
-  const onClientAbort = () => {
-    clientCancelled = true;
-    requestController.abort(new DOMException('Client disconnected', 'AbortError'));
-  };
-
-  request.signal?.addEventListener('abort', onClientAbort, { once: true });
-
-  const deadlineTimer = setTimeout(() => {
-    timedOut = true;
-    requestController.abort(new DOMException('Summarization deadline exceeded', 'TimeoutError'));
-  }, maxTotalMs);
-
-  let cleanedUp = false;
-  const cleanupAll = () => {
-    if (cleanedUp) return;
-    cleanedUp = true;
-    clearTimeout(deadlineTimer);
-    request.signal?.removeEventListener('abort', onClientAbort);
-  };
-
-  const sharedBudget = createAiExecutionBudget({
-    maxTotalMs,
-    maxModelCalls,
-    maxFailoversPerStage: chunks.length > 1 ? 2 : 4,
-    maxInvalidOutputRetries: chunks.length > 1 ? 4 : 2,
-    signal: requestController.signal,
-  });
-
-  type RunOutcome =
-    | { ok: true; payload: TranscriptSummaryResponse }
-    | { ok: false; code: SummarizeErrorCode; message: string; status: number };
-
-  const executeSummarization = async (
-    emitStatus?: (phase: string, message: string, current?: number, total?: number) => void
-  ): Promise<RunOutcome> => {
-    // Single-pass path for normal transcripts
-    if (chunks.length === 1) {
-      emitStatus?.('synthesizing', 'Generating your summary...');
-      const systemInstruction = buildFinalSystemInstruction(hasTimestamps, false);
-      const userPrompt = [
-        `Transcript length: ${transcript.length} characters`,
-        `Contains timestamps: ${hasTimestamps ? 'Yes (use ONLY exact timestamps present below)' : 'No (set all chapter timestamps to null)'}`,
-        regenerate
-          ? `Regeneration requested (variation: ${Date.now()}-${Math.random().toString(36).slice(2, 6)}). Express the summary freshly while remaining 100% faithful to the transcript.`
-          : '',
-        wrapUntrustedInput('transcript', transcript),
-      ]
-        .filter(Boolean)
-        .join('\n\n');
-
-      const outcome = await executeWithAiFailover<TranscriptSummaryData>({
-        label: 'summarize',
-        task: 'transcript-summarization',
-        geminiApiKey: config.geminiApiKey,
-        groqApiKey: config.groqApiKey,
-        routingPolicy: config.routingPolicy,
-        systemInstruction,
-        userPrompt,
-        geminiSchema: FINAL_SUMMARY_SCHEMA,
-        geminiMaxOutputTokens: 4096,
-        groqMaxTokens: 3200,
-        groqTemperature: regenerate ? 0.5 : 0.3,
-        regenerate,
-        timeoutMs: Math.min(DEFAULT_PROVIDER_TIMEOUT_MS, maxTotalMs),
-        maxDiscoveryMs: Math.min(4_000, Math.max(500, Math.floor(maxTotalMs * 0.25))),
-        budget: sharedBudget,
-        validate: (raw) => validateFinalSummary(raw, allowedTimestamps, hasTimestamps),
-        callGeminiOverride: config._testOverrides?.callGemini,
-        callGroqOverride: config._testOverrides?.callGroq,
-      });
-
-      if (clientCancelled) {
-        return { ok: false, code: 'REQUEST_CANCELLED', message: 'Request was cancelled.', status: 499 };
-      }
-      if (!outcome.ok) {
-        if (timedOut || sharedBudget.abortedByDeadline) {
-          return {
-            ok: false,
-            code: 'PROVIDER_TIMEOUT',
-            message: 'Processing could not be completed within the available time. Please try again.',
-            status: 504,
-          };
-        }
-        return { ok: false, code: outcome.code, message: outcome.message, status: outcome.status };
-      }
-
-      return {
-        ok: true,
-        payload: {
-          ...outcome.result.data,
-          timestampsAvailable: hasTimestamps,
-          chunked: false,
-          chunksProcessed: 1,
-        },
-      };
-    }
-
-    // Long transcript path: ordered chunk digest -> final synthesis under ONE shared budget
-    const chunkDigests: ChunkDigest[] = [];
-    for (let i = 0; i < chunks.length; i++) {
-      if (clientCancelled) {
-        return { ok: false, code: 'REQUEST_CANCELLED', message: 'Request was cancelled.', status: 499 };
-      }
-      if (timedOut || sharedBudget.abortedByDeadline || sharedBudget.remainingModelCalls <= 0) {
-        return {
-          ok: false,
-          code: 'PROVIDER_TIMEOUT',
-          message:
-            'Processing could not be completed within the available time. Please try splitting the transcript into smaller sections.',
-          status: 504,
-        };
-      }
-
-      emitStatus?.(
-        'chunking',
-        `Analyzing part ${i + 1} of ${chunks.length}...`,
-        i + 1,
-        chunks.length
-      );
-
-      const chunkText = chunks[i];
-      const chunkAllowedTs = extractTranscriptTimestamps(chunkText);
-      const chunkHasTs = chunkAllowedTs.size > 0;
-      const chunkSystem = buildChunkSystemInstruction(chunkHasTs);
-      const chunkUser = [
-        `Chunk ${i + 1} of ${chunks.length} (preserve chronological order).`,
-        `Contains timestamps: ${chunkHasTs ? 'Yes' : 'No (set timestamp to null)'}`,
-        wrapUntrustedInput('transcript_chunk', chunkText),
-      ].join('\n\n');
-
-      const chunkOutcome = await executeWithAiFailover<ChunkDigest>({
-        label: `summarize-chunk-${i + 1}`,
-        task: 'transcript-summarization',
-        geminiApiKey: config.geminiApiKey,
-        groqApiKey: config.groqApiKey,
-        routingPolicy: config.routingPolicy,
-        systemInstruction: chunkSystem,
-        userPrompt: chunkUser,
-        geminiSchema: CHUNK_DIGEST_SCHEMA,
-        geminiMaxOutputTokens: 2048,
-        groqMaxTokens: 1600,
-        groqTemperature: 0.2,
-        regenerate: false,
-        timeoutMs: Math.min(12_000, maxTotalMs),
-        maxDiscoveryMs: Math.min(3_500, Math.max(500, Math.floor(maxTotalMs * 0.2))),
-        budget: sharedBudget,
-        validate: (raw) => validateChunkDigest(raw, chunkAllowedTs),
-        callGeminiOverride: config._testOverrides?.callGemini,
-        callGroqOverride: config._testOverrides?.callGroq,
-      });
-
-      if (clientCancelled) {
-        return { ok: false, code: 'REQUEST_CANCELLED', message: 'Request was cancelled.', status: 499 };
-      }
-      if (!chunkOutcome.ok) {
-        if (timedOut || sharedBudget.abortedByDeadline) {
-          return {
-            ok: false,
-            code: 'PROVIDER_TIMEOUT',
-            message:
-              'Processing could not be completed within the available time. Please try splitting the transcript into smaller sections.',
-            status: 504,
-          };
-        }
-        return {
-          ok: false,
-          code: chunkOutcome.code,
-          message: chunkOutcome.message,
-          status: chunkOutcome.status,
-        };
-      }
-
-      chunkDigests.push(chunkOutcome.result.data);
-    }
-
-    if (clientCancelled) {
-      return { ok: false, code: 'REQUEST_CANCELLED', message: 'Request was cancelled.', status: 499 };
-    }
-    if (timedOut || sharedBudget.abortedByDeadline || sharedBudget.remainingModelCalls <= 0) {
-      return {
-        ok: false,
-        code: 'PROVIDER_TIMEOUT',
-        message:
-          'Processing could not be completed within the available time. Please try splitting the transcript into smaller sections.',
-        status: 504,
-      };
-    }
-
-    emitStatus?.('synthesizing', 'Combining all parts into your summary...');
-
-    const combinedDigests = chunkDigests
-      .map((d, idx) => {
-        const markerLines = d.markers
-          .map((m) => `- ${m.timestamp ?? 'NO_TS'} | ${m.label}: ${m.summary}`)
-          .join('\n');
-        return [
-          `=== PART ${idx + 1} OF ${chunkDigests.length}: ${d.sectionFocus} ===`,
-          'Key facts & points:\n' + d.factsAndPoints.map((p) => `- ${p}`).join('\n'),
-          d.takeaways.length > 0
-            ? 'Takeaways:\n' + d.takeaways.map((t) => `- ${t}`).join('\n')
-            : '',
-          markerLines ? 'Section markers:\n' + markerLines : '',
-        ]
-          .filter(Boolean)
-          .join('\n');
-      })
-      .join('\n\n');
-
-    const synthSystem = buildFinalSystemInstruction(hasTimestamps, true);
-    const synthUser = [
-      `The original transcript was split into ${chunks.length} ordered parts (${transcript.length} total characters). Synthesize all parts into one coherent, non-repetitive final summary covering the entire transcript.`,
-      `Contains timestamps: ${hasTimestamps ? 'Yes (use ONLY exact timestamps from the section markers below)' : 'No (set all chapter timestamps to null)'}`,
+  // Single-pass path for normal transcripts
+  if (chunks.length === 1) {
+    const systemInstruction = buildFinalSystemInstruction(hasTimestamps, false);
+    const userPrompt = [
+      `Transcript length: ${transcript.length} characters`,
+      `Contains timestamps: ${hasTimestamps ? 'Yes (use ONLY exact timestamps present below)' : 'No (set all chapter timestamps to null)'}`,
       regenerate
-        ? `Regeneration requested (variation: ${Date.now()}-${Math.random().toString(36).slice(2, 6)}). Express the final summary freshly while keeping every fact faithful.`
+        ? `Regeneration requested (variation: ${Date.now()}-${Math.random().toString(36).slice(2, 6)}). Express the summary freshly while remaining 100% faithful to the transcript.`
         : '',
-      wrapUntrustedInput('section_digests', combinedDigests),
+      'TRANSCRIPT:',
+      transcript,
     ]
       .filter(Boolean)
       .join('\n\n');
 
-    const finalOutcome = await executeWithAiFailover<TranscriptSummaryData>({
-      label: 'summarize-synth',
+    const outcome = await executeWithAiFailover<TranscriptSummaryData>({
+      label: 'summarize',
       task: 'transcript-summarization',
       geminiApiKey: config.geminiApiKey,
       groqApiKey: config.groqApiKey,
       routingPolicy: config.routingPolicy,
-      systemInstruction: synthSystem,
-      userPrompt: synthUser,
+      systemInstruction,
+      userPrompt,
       geminiSchema: FINAL_SUMMARY_SCHEMA,
       geminiMaxOutputTokens: 4096,
       groqMaxTokens: 3200,
       groqTemperature: regenerate ? 0.5 : 0.3,
       regenerate,
-      timeoutMs: Math.min(14_000, maxTotalMs),
-      maxDiscoveryMs: Math.min(3_500, Math.max(500, Math.floor(maxTotalMs * 0.2))),
-      budget: sharedBudget,
+      timeoutMs: DEFAULT_PROVIDER_TIMEOUT_MS,
       validate: (raw) => validateFinalSummary(raw, allowedTimestamps, hasTimestamps),
       callGeminiOverride: config._testOverrides?.callGemini,
       callGroqOverride: config._testOverrides?.callGroq,
     });
 
-    if (clientCancelled) {
-      return { ok: false, code: 'REQUEST_CANCELLED', message: 'Request was cancelled.', status: 499 };
-    }
-    if (!finalOutcome.ok) {
-      if (timedOut || sharedBudget.abortedByDeadline) {
-        return {
-          ok: false,
-          code: 'PROVIDER_TIMEOUT',
-          message:
-            'Processing could not be completed within the available time. Please try splitting the transcript into smaller sections.',
-          status: 504,
-        };
-      }
-      return {
-        ok: false,
-        code: finalOutcome.code,
-        message: finalOutcome.message,
-        status: finalOutcome.status,
-      };
-    }
-
-    return {
-      ok: true,
-      payload: {
-        ...finalOutcome.result.data,
-        timestampsAvailable: hasTimestamps,
-        chunked: true,
-        chunksProcessed: chunks.length,
-      },
-    };
-  };
-
-  if (wantsNdjson) {
-    const encoder = new TextEncoder();
-    let streamClosed = false;
-
-    const emitEvent = (
-      controller: ReadableStreamDefaultController<Uint8Array>,
-      event: Record<string, unknown>
-    ) => {
-      if (streamClosed || clientCancelled) return;
-      try {
-        controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
-      } catch {
-        streamClosed = true;
-      }
-    };
-
-    const closeStream = (controller: ReadableStreamDefaultController<Uint8Array>) => {
-      if (streamClosed) return;
-      streamClosed = true;
-      try {
-        controller.close();
-      } catch {
-        // Already closed
-      }
-    };
-
-    const stream = new ReadableStream<Uint8Array>({
-      async start(controller) {
-        try {
-          emitEvent(controller, {
-            type: 'status',
-            phase: 'accepted',
-            message: 'Processing your transcript...',
-          });
-
-          const outcome = await executeSummarization((phase, message, current, total) => {
-            const payload: Record<string, unknown> = { type: 'status', phase, message };
-            if (typeof current === 'number') payload.current = current;
-            if (typeof total === 'number') payload.total = total;
-            emitEvent(controller, payload);
-          });
-
-          if (clientCancelled || streamClosed) {
-            closeStream(controller);
-            return;
-          }
-
-          if (!outcome.ok) {
-            emitEvent(controller, {
-              type: 'error',
-              code: outcome.code,
-              message: outcome.message,
-            });
-            closeStream(controller);
-            return;
-          }
-
-          emitEvent(controller, { type: 'result', data: outcome.payload });
-          emitEvent(controller, { type: 'complete' });
-          closeStream(controller);
-        } catch {
-          if (!clientCancelled && !streamClosed) {
-            emitEvent(controller, {
-              type: 'error',
-              code: timedOut ? 'PROVIDER_TIMEOUT' : 'PROVIDER_ERROR',
-              message: timedOut
-                ? 'Processing could not be completed within the available time. Please try again.'
-                : 'Unable to summarize this transcript right now. Please try again.',
-            });
-            closeStream(controller);
-          }
-        } finally {
-          cleanupAll();
-        }
-      },
-      cancel() {
-        streamClosed = true;
-        onClientAbort();
-        cleanupAll();
-      },
-    });
-
-    return new Response(stream, {
-      status: 200,
-      headers: {
-        ...BASE_API_SECURITY_HEADERS,
-        'Content-Type': 'application/x-ndjson; charset=utf-8',
-        'Cache-Control': 'no-store, no-transform',
-      },
-    });
-  }
-
-  // Backward-compatible buffered JSON mode (deadline capped below Netlify's 20s header limit)
-  try {
-    const outcome = await executeSummarization();
     if (!outcome.ok) {
       return errorResponse(outcome.code, outcome.message, outcome.status);
     }
-    return jsonResponse(outcome.payload, 200);
-  } finally {
-    cleanupAll();
+
+    return jsonResponse(
+      {
+        ...outcome.result.data,
+        timestampsAvailable: hasTimestamps,
+        chunked: false,
+        chunksProcessed: 1,
+        provider: outcome.result.provider,
+        model: outcome.result.model,
+        fallbackUsed: outcome.result.fallbackUsed,
+      },
+      200
+    );
   }
+
+  // Long transcript path: ordered chunk digest -> final synthesis
+  const chunkDigests: ChunkDigest[] = [];
+  for (let i = 0; i < chunks.length; i++) {
+    const chunkText = chunks[i];
+    const chunkAllowedTs = extractTranscriptTimestamps(chunkText);
+    const chunkHasTs = chunkAllowedTs.size > 0;
+    const chunkSystem = buildChunkSystemInstruction(chunkHasTs);
+    const chunkUser = [
+      `Chunk ${i + 1} of ${chunks.length} (preserve chronological order).`,
+      `Contains timestamps: ${chunkHasTs ? 'Yes' : 'No (set timestamp to null)'}`,
+      'TRANSCRIPT CHUNK:',
+      chunkText,
+    ].join('\n\n');
+
+    const chunkOutcome = await executeWithAiFailover<ChunkDigest>({
+      label: `summarize-chunk-${i + 1}`,
+      task: 'transcript-summarization',
+      geminiApiKey: config.geminiApiKey,
+      groqApiKey: config.groqApiKey,
+      routingPolicy: config.routingPolicy,
+      systemInstruction: chunkSystem,
+      userPrompt: chunkUser,
+      geminiSchema: CHUNK_DIGEST_SCHEMA,
+      geminiMaxOutputTokens: 2048,
+      groqMaxTokens: 1600,
+      groqTemperature: 0.2,
+      regenerate: false,
+      timeoutMs: DEFAULT_PROVIDER_TIMEOUT_MS,
+      validate: (raw) => validateChunkDigest(raw, chunkAllowedTs),
+      callGeminiOverride: config._testOverrides?.callGemini,
+      callGroqOverride: config._testOverrides?.callGroq,
+    });
+
+    if (!chunkOutcome.ok) {
+      return errorResponse(chunkOutcome.code, chunkOutcome.message, chunkOutcome.status);
+    }
+
+    chunkDigests.push(chunkOutcome.result.data);
+    if (chunkOutcome.result.fallbackUsed) {
+      usedFallback = true;
+      usedProvider = chunkOutcome.result.provider;
+      usedModel = chunkOutcome.result.model;
+    } else if (!usedFallback) {
+      usedProvider = chunkOutcome.result.provider;
+      usedModel = chunkOutcome.result.model;
+    }
+  }
+
+  const combinedDigests = chunkDigests
+    .map((d, idx) => {
+      const markerLines = d.markers
+        .map((m) => `- ${m.timestamp ?? 'NO_TS'} | ${m.label}: ${m.summary}`)
+        .join('\n');
+      return [
+        `=== PART ${idx + 1} OF ${chunkDigests.length}: ${d.sectionFocus} ===`,
+        'Key facts & points:\n' + d.factsAndPoints.map((p) => `- ${p}`).join('\n'),
+        d.takeaways.length > 0
+          ? 'Takeaways:\n' + d.takeaways.map((t) => `- ${t}`).join('\n')
+          : '',
+        markerLines ? 'Section markers:\n' + markerLines : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    })
+    .join('\n\n');
+
+  const synthSystem = buildFinalSystemInstruction(hasTimestamps, true);
+  const synthUser = [
+    `The original transcript was split into ${chunks.length} ordered parts (${transcript.length} total characters). Synthesize all parts into one coherent, non-repetitive final summary covering the entire transcript.`,
+    `Contains timestamps: ${hasTimestamps ? 'Yes (use ONLY exact timestamps from the section markers below)' : 'No (set all chapter timestamps to null)'}`,
+    regenerate
+      ? `Regeneration requested (variation: ${Date.now()}-${Math.random().toString(36).slice(2, 6)}). Express the final summary freshly while keeping every fact faithful.`
+      : '',
+    'ORDERED SECTION DIGESTS:',
+    combinedDigests,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  const finalOutcome = await executeWithAiFailover<TranscriptSummaryData>({
+    label: 'summarize-synth',
+    task: 'transcript-summarization',
+    geminiApiKey: config.geminiApiKey,
+    groqApiKey: config.groqApiKey,
+    routingPolicy: config.routingPolicy,
+    systemInstruction: synthSystem,
+    userPrompt: synthUser,
+    geminiSchema: FINAL_SUMMARY_SCHEMA,
+    geminiMaxOutputTokens: 4096,
+    groqMaxTokens: 3200,
+    groqTemperature: regenerate ? 0.5 : 0.3,
+    regenerate,
+    timeoutMs: DEFAULT_PROVIDER_TIMEOUT_MS,
+    validate: (raw) => validateFinalSummary(raw, allowedTimestamps, hasTimestamps),
+    callGeminiOverride: config._testOverrides?.callGemini,
+    callGroqOverride: config._testOverrides?.callGroq,
+  });
+
+  if (!finalOutcome.ok) {
+    return errorResponse(finalOutcome.code, finalOutcome.message, finalOutcome.status);
+  }
+
+  if (finalOutcome.result.fallbackUsed) {
+    usedFallback = true;
+    usedProvider = finalOutcome.result.provider;
+    usedModel = finalOutcome.result.model;
+  } else if (!usedFallback) {
+    usedProvider = finalOutcome.result.provider;
+    usedModel = finalOutcome.result.model;
+  }
+
+  return jsonResponse(
+    {
+      ...finalOutcome.result.data,
+      timestampsAvailable: hasTimestamps,
+      chunked: true,
+      chunksProcessed: chunks.length,
+      provider: usedProvider,
+      model: usedModel,
+      fallbackUsed: usedFallback,
+    },
+    200
+  );
 }
