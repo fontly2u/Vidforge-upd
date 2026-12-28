@@ -4,7 +4,6 @@ import { ViewState } from '../../types/index.ts';
 import { downloadFile } from '../../utils/youtube.ts';
 import { sanitizeUserFacingError } from '../../utils/sanitizeMessage.ts';
 import { consumeNdjsonStream } from '../../utils/ndjsonStream.ts';
-import { TurnstileChallenge, TurnstileChallengeHandle } from '../TurnstileChallenge.tsx';
 
 interface TranscriptSummarizerProps {
   initialTranscript?: string;
@@ -73,7 +72,6 @@ export const TranscriptSummarizer: React.FC<TranscriptSummarizerProps> = ({
   const [handoverNotice, setHandoverNotice] = useState(false);
   const [streamStatus, setStreamStatus] = useState<string | null>(null);
   const [loadingStepIndex, setLoadingStepIndex] = useState(0);
-  const turnstileRef = React.useRef<TurnstileChallengeHandle | null>(null);
   const abortControllerRef = React.useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -156,25 +154,10 @@ export const TranscriptSummarizer: React.FC<TranscriptSummarizerProps> = ({
     };
 
     try {
-      let turnstileToken: string | null = null;
-      try {
-        turnstileToken = (await turnstileRef.current?.requestToken()) ?? null;
-      } catch (verifyErr) {
-        setErrorMessage(
-          verifyErr instanceof Error
-            ? verifyErr.message
-            : 'Human verification failed. Please try again.'
-        );
-        return;
-      }
-
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         Accept: 'application/x-ndjson, application/json',
       };
-      if (turnstileToken) {
-        headers['X-Turnstile-Token'] = turnstileToken;
-      }
 
       const response = await fetch('/api/summarize-transcript', {
         method: 'POST',
@@ -183,7 +166,6 @@ export const TranscriptSummarizer: React.FC<TranscriptSummarizerProps> = ({
         body: JSON.stringify({
           transcript: trimmed,
           regenerate,
-          ...(turnstileToken ? { turnstileToken } : {}),
         }),
       });
 
@@ -261,7 +243,6 @@ export const TranscriptSummarizer: React.FC<TranscriptSummarizerProps> = ({
       if (abortControllerRef.current === requestController) {
         abortControllerRef.current = null;
       }
-      turnstileRef.current?.reset();
       setStreamStatus(null);
       setIsProcessing(false);
     }
@@ -461,8 +442,6 @@ export const TranscriptSummarizer: React.FC<TranscriptSummarizerProps> = ({
               <span>{errorMessage}</span>
             </div>
           )}
-
-          <TurnstileChallenge ref={turnstileRef} action="summarize_transcript" />
 
           <button
             type="button"

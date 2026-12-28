@@ -7,8 +7,7 @@ export type SecurityEndpointId =
   | 'generate-title-description'
   | 'generate-tags'
   | 'youtube-metadata'
-  | 'admin-ai-status'
-  | 'security-config';
+  | 'admin-ai-status';
 
 export type EndpointCostTier = 'high' | 'medium' | 'low' | 'admin';
 
@@ -16,8 +15,6 @@ export interface EndpointSecurityPolicy {
   id: SecurityEndpointId;
   method: 'GET' | 'POST';
   costTier: EndpointCostTier;
-  requiresTurnstile: boolean;
-  turnstileAction?: string;
   defaultMaxRequests: number;
   defaultWindowSeconds: number;
   maxEnvVar: string;
@@ -30,8 +27,6 @@ export const ENDPOINT_SECURITY_POLICIES: Record<SecurityEndpointId, EndpointSecu
     id: 'transcript',
     method: 'POST',
     costTier: 'high',
-    requiresTurnstile: true,
-    turnstileAction: 'transcript',
     defaultMaxRequests: 5,
     defaultWindowSeconds: 600,
     maxEnvVar: 'RATE_LIMIT_TRANSCRIPT_MAX',
@@ -42,8 +37,6 @@ export const ENDPOINT_SECURITY_POLICIES: Record<SecurityEndpointId, EndpointSecu
     id: 'summarize-transcript',
     method: 'POST',
     costTier: 'high',
-    requiresTurnstile: true,
-    turnstileAction: 'summarize_transcript',
     defaultMaxRequests: 8,
     defaultWindowSeconds: 600,
     maxEnvVar: 'RATE_LIMIT_SUMMARIZE_MAX',
@@ -54,8 +47,6 @@ export const ENDPOINT_SECURITY_POLICIES: Record<SecurityEndpointId, EndpointSecu
     id: 'generate-title-description',
     method: 'POST',
     costTier: 'medium',
-    requiresTurnstile: true,
-    turnstileAction: 'generate_title_description',
     defaultMaxRequests: 15,
     defaultWindowSeconds: 600,
     maxEnvVar: 'RATE_LIMIT_TITLE_DESC_MAX',
@@ -66,8 +57,6 @@ export const ENDPOINT_SECURITY_POLICIES: Record<SecurityEndpointId, EndpointSecu
     id: 'generate-tags',
     method: 'POST',
     costTier: 'medium',
-    requiresTurnstile: true,
-    turnstileAction: 'generate_tags',
     defaultMaxRequests: 20,
     defaultWindowSeconds: 600,
     maxEnvVar: 'RATE_LIMIT_TAGS_MAX',
@@ -78,7 +67,6 @@ export const ENDPOINT_SECURITY_POLICIES: Record<SecurityEndpointId, EndpointSecu
     id: 'youtube-metadata',
     method: 'GET',
     costTier: 'low',
-    requiresTurnstile: false,
     defaultMaxRequests: 45,
     defaultWindowSeconds: 600,
     maxEnvVar: 'RATE_LIMIT_METADATA_MAX',
@@ -88,21 +76,10 @@ export const ENDPOINT_SECURITY_POLICIES: Record<SecurityEndpointId, EndpointSecu
     id: 'admin-ai-status',
     method: 'GET',
     costTier: 'admin',
-    requiresTurnstile: false,
     defaultMaxRequests: 20,
     defaultWindowSeconds: 600,
     maxEnvVar: 'RATE_LIMIT_ADMIN_MAX',
     windowEnvVar: 'RATE_LIMIT_ADMIN_WINDOW_SEC',
-  },
-  'security-config': {
-    id: 'security-config',
-    method: 'GET',
-    costTier: 'low',
-    requiresTurnstile: false,
-    defaultMaxRequests: 60,
-    defaultWindowSeconds: 600,
-    maxEnvVar: 'RATE_LIMIT_CONFIG_MAX',
-    windowEnvVar: 'RATE_LIMIT_CONFIG_WINDOW_SEC',
   },
 };
 
@@ -110,7 +87,7 @@ export interface SecurityGuardOptions {
   env?: Record<string, string | undefined>;
   /** Trusted connection IP provided by Netlify context (`context.ip`) or Node socket (`req.socket.remoteAddress`). */
   trustedIp?: string;
-  /** Explicitly controls whether local non-production dev bypass is permitted when Redis/Turnstile env vars are unset. Must NEVER be true in Netlify production functions. */
+  /** Explicitly controls whether local non-production dev bypass is permitted when Redis env vars are unset. Must NEVER be true in Netlify production functions. */
   allowDevBypass?: boolean;
   /** Optional fetch implementation override for automated tests. */
   fetchImpl?: typeof fetch;
@@ -125,18 +102,13 @@ export type SecurityGatewayResult =
       request: Request;
       bodyText?: string;
       rateLimitMode: 'upstash-redis' | 'dev-memory-fallback';
-      turnstileMode: 'verified' | 'not-required' | 'dev-bypass';
     }
   | {
       ok: false;
       response: Response;
     };
 
-const TURNSTILE_SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const UPSTASH_TIMEOUT_MS = 2_500;
-const TURNSTILE_TIMEOUT_MS = 5_000;
-const TURNSTILE_REPLAY_TTL_SEC = 300;
-const MAX_TURNSTILE_TOKEN_LENGTH = 2_048;
 
 const SECURITY_JSON_HEADERS: Record<string, string> = {
   ...SENSITIVE_JSON_HEADERS,
@@ -199,13 +171,11 @@ return {1, limit - count, window}
 const DEFAULT_ADMIN_FAILED_AUTH_MAX = 5;
 const DEFAULT_ADMIN_FAILED_AUTH_WINDOW_SEC = 900;
 
-// Bounded dev-only fallback stores (never used as production distributed rate limiting)
+// Bounded dev-only fallback store (never used as production distributed rate limiting)
 const devSlidingWindowStore = new Map<string, number[]>();
-const devReplayTokenStore = new Map<string, number>();
 
 export function clearDevSecurityStoresForTests(): void {
   devSlidingWindowStore.clear();
-  devReplayTokenStore.clear();
 }
 
 function sha256Hex(value: string): string {
@@ -571,286 +541,6 @@ async function checkDistributedRateLimit(options: {
   return { ok: true, mode: 'upstash-redis', remaining };
 }
 
-function resolveAllowedTurnstileHostnames(
-  request: Request,
-  env: Record<string, string | undefined>
-): Set<string> {
-  const allowed = new Set<string>();
-
-  const explicitList = env.ALLOWED_TURNSTILE_HOSTNAMES;
-  if (explicitList && explicitList.trim()) {
-    for (const part of explicitList.split(',')) {
-      const host = part.trim().toLowerCase().replace(/:\d+$/, '');
-      if (host) allowed.add(host);
-    }
-    return allowed;
-  }
-
-  const tryAddUrlHost = (raw?: string) => {
-    if (!raw || !raw.trim()) return;
-    try {
-      const parsed = new URL(raw.trim());
-      if (parsed.hostname) allowed.add(parsed.hostname.toLowerCase());
-    } catch {
-      // Ignore malformed env URL
-    }
-  };
-
-  tryAddUrlHost(env.VITE_SITE_URL);
-  tryAddUrlHost(env.URL);
-  tryAddUrlHost(env.DEPLOY_PRIME_URL);
-
-  const reqHostHeader = request.headers.get('host');
-  if (reqHostHeader && reqHostHeader.trim()) {
-    const cleanHost = reqHostHeader.trim().toLowerCase().replace(/:\d+$/, '');
-    if (cleanHost) allowed.add(cleanHost);
-  }
-
-  try {
-    const reqUrl = new URL(request.url);
-    if (reqUrl.hostname) allowed.add(reqUrl.hostname.toLowerCase());
-  } catch {
-    // Ignore malformed request URL
-  }
-
-  return allowed;
-}
-
-async function reserveTurnstileReplayToken(options: {
-  tokenHash: string;
-  env: Record<string, string | undefined>;
-  devBypassAllowed: boolean;
-  fetchImpl: typeof fetch;
-  nowMs: () => number;
-}): Promise<{ ok: true } | { ok: false; reason: 'reused' | 'unavailable' }> {
-  const now = options.nowMs();
-  const redisUrl = options.env.UPSTASH_REDIS_REST_URL?.trim() || '';
-  const redisToken = options.env.UPSTASH_REDIS_REST_TOKEN?.trim() || '';
-  const key = `vf:ts:${options.tokenHash}`;
-
-  if (!redisUrl || !redisToken) {
-    if (options.devBypassAllowed && !redisUrl && !redisToken) {
-      for (const [k, exp] of devReplayTokenStore.entries()) {
-        if (exp <= now) devReplayTokenStore.delete(k);
-      }
-      const existingExp = devReplayTokenStore.get(key);
-      if (existingExp && existingExp > now) {
-        return { ok: false, reason: 'reused' };
-      }
-      devReplayTokenStore.set(key, now + TURNSTILE_REPLAY_TTL_SEC * 1000);
-      return { ok: true };
-    }
-    return { ok: false, reason: 'unavailable' };
-  }
-
-  const res = await runUpstashCommand(
-    redisUrl,
-    redisToken,
-    ['SET', key, '1', 'NX', 'EX', String(TURNSTILE_REPLAY_TTL_SEC)],
-    options.fetchImpl,
-    options.devBypassAllowed
-  );
-
-  if (!res.ok) {
-    return { ok: false, reason: 'unavailable' };
-  }
-
-  if (res.result !== 'OK') {
-    return { ok: false, reason: 'reused' };
-  }
-
-  return { ok: true };
-}
-
-async function verifyTurnstile(options: {
-  request: Request;
-  policy: EndpointSecurityPolicy;
-  token: string;
-  clientIp: string;
-  env: Record<string, string | undefined>;
-  devBypassAllowed: boolean;
-  fetchImpl: typeof fetch;
-  nowMs: () => number;
-}): Promise<{ ok: true; mode: 'verified' | 'dev-bypass' } | { ok: false; response: Response }> {
-  const secretKey = options.env.TURNSTILE_SECRET_KEY?.trim() || '';
-
-  if (!secretKey) {
-    if (options.devBypassAllowed) {
-      return { ok: true, mode: 'dev-bypass' };
-    }
-    return {
-      ok: false,
-      response: securityErrorResponse(
-        503,
-        'SECURITY_UNAVAILABLE',
-        'Bot verification is not configured on the server. Please try again later.'
-      ),
-    };
-  }
-
-  const cleanToken = options.token.trim();
-  if (!cleanToken) {
-    return {
-      ok: false,
-      response: securityErrorResponse(
-        403,
-        'TURNSTILE_REQUIRED',
-        'Human verification is required before running this tool. Please complete the check and try again.'
-      ),
-    };
-  }
-
-  if (cleanToken.length > MAX_TURNSTILE_TOKEN_LENGTH) {
-    return {
-      ok: false,
-      response: securityErrorResponse(
-        403,
-        'TURNSTILE_FAILED',
-        'Invalid verification token. Please retry the check and submit again.'
-      ),
-    };
-  }
-
-  const tokenHash = sha256Hex(cleanToken);
-  const replayCheck = await reserveTurnstileReplayToken({
-    tokenHash,
-    env: options.env,
-    devBypassAllowed: options.devBypassAllowed,
-    fetchImpl: options.fetchImpl,
-    nowMs: options.nowMs,
-  });
-
-  if (!replayCheck.ok) {
-    if (replayCheck.reason === 'reused') {
-      return {
-        ok: false,
-        response: securityErrorResponse(
-          403,
-          'TURNSTILE_TOKEN_REUSED',
-          'That verification token has already been used. Please refresh the check and try again.'
-        ),
-      };
-    }
-    return {
-      ok: false,
-      response: securityErrorResponse(
-        503,
-        'SECURITY_UNAVAILABLE',
-        'Security verification service is temporarily unavailable. Please try again shortly.'
-      ),
-    };
-  }
-
-  const form = new URLSearchParams();
-  form.set('secret', secretKey);
-  form.set('response', cleanToken);
-  if (options.clientIp && options.clientIp !== 'unverified-client-bucket') {
-    form.set('remoteip', options.clientIp);
-  }
-
-  let verifyRes: Response;
-  try {
-    verifyRes = await options.fetchImpl(TURNSTILE_SITEVERIFY_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        Accept: 'application/json',
-      },
-      body: form.toString(),
-      signal: AbortSignal.timeout(TURNSTILE_TIMEOUT_MS),
-    });
-  } catch {
-    return {
-      ok: false,
-      response: securityErrorResponse(
-        503,
-        'SECURITY_UNAVAILABLE',
-        'Unable to reach the verification service right now. Please try again shortly.'
-      ),
-    };
-  }
-
-  if (!verifyRes.ok) {
-    return {
-      ok: false,
-      response: securityErrorResponse(
-        503,
-        'SECURITY_UNAVAILABLE',
-        'Verification service returned a temporary error. Please try again shortly.'
-      ),
-    };
-  }
-
-  let siteverify: {
-    success?: boolean;
-    hostname?: string;
-    action?: string;
-    'error-codes'?: string[];
-  };
-  try {
-    siteverify = (await verifyRes.json()) as typeof siteverify;
-  } catch {
-    return {
-      ok: false,
-      response: securityErrorResponse(
-        503,
-        'SECURITY_UNAVAILABLE',
-        'Verification service returned an unreadable response. Please try again.'
-      ),
-    };
-  }
-
-  if (!siteverify || siteverify.success !== true) {
-    const errorCodes = Array.isArray(siteverify?.['error-codes']) ? siteverify['error-codes'] : [];
-    const isExpiredOrDuplicate = errorCodes.includes('timeout-or-duplicate');
-    return {
-      ok: false,
-      response: securityErrorResponse(
-        403,
-        isExpiredOrDuplicate ? 'TURNSTILE_EXPIRED' : 'TURNSTILE_FAILED',
-        isExpiredOrDuplicate
-          ? 'Verification expired or was already submitted. Please verify again and retry.'
-          : 'Human verification failed. Please complete the verification check and try again.'
-      ),
-    };
-  }
-
-  // Validate action when returned by Cloudflare
-  if (
-    options.policy.turnstileAction &&
-    typeof siteverify.action === 'string' &&
-    siteverify.action.trim().length > 0 &&
-    siteverify.action.trim() !== options.policy.turnstileAction
-  ) {
-    return {
-      ok: false,
-      response: securityErrorResponse(
-        403,
-        'TURNSTILE_FAILED',
-        'Verification token action mismatch. Please refresh the check and try again.'
-      ),
-    };
-  }
-
-  // Validate hostname against configured site/request hostnames when provided
-  if (typeof siteverify.hostname === 'string' && siteverify.hostname.trim().length > 0) {
-    const returnedHost = siteverify.hostname.trim().toLowerCase().replace(/:\d+$/, '');
-    const allowedHosts = resolveAllowedTurnstileHostnames(options.request, options.env);
-    if (allowedHosts.size > 0 && !allowedHosts.has(returnedHost)) {
-      return {
-        ok: false,
-        response: securityErrorResponse(
-          403,
-          'TURNSTILE_FAILED',
-          'Verification token hostname mismatch. Please reload the page and try again.'
-        ),
-      };
-    }
-  }
-
-  return { ok: true, mode: 'verified' };
-}
-
 /**
  * Shared Security Gateway enforced across all Netlify Functions and Vite dev endpoints.
  * Order of enforcement:
@@ -859,7 +549,6 @@ async function verifyTurnstile(options: {
  * 3. Trusted client IP extraction
  * 4. Distributed sliding-window rate limit
  * 5. Safe body read & JSON check (POST)
- * 6. Server-side Turnstile verification + replay check (where required)
  */
 export async function enforceSecurityGateway(
   request: Request,
@@ -922,9 +611,8 @@ export async function enforceSecurityGateway(
     return { ok: false, response: rateCheck.response };
   }
 
-  // 5. Read & validate POST body size + extract Turnstile token
+  // 5. Read & validate POST body size and JSON object structure
   let bodyText: string | undefined;
-  let bodyTurnstileToken = '';
   let downstreamRequest = request;
 
   if (policy.method === 'POST') {
@@ -949,7 +637,6 @@ export async function enforceSecurityGateway(
 
     bodyText = readResult.text;
 
-    let parsedObj: Record<string, unknown> | null = null;
     try {
       const parsed = JSON.parse(bodyText);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -962,16 +649,11 @@ export async function enforceSecurityGateway(
           ),
         };
       }
-      parsedObj = parsed as Record<string, unknown>;
     } catch {
       return {
         ok: false,
         response: securityErrorResponse(400, 'INVALID_INPUT', 'Request body must be valid JSON.'),
       };
-    }
-
-    if (typeof parsedObj.turnstileToken === 'string') {
-      bodyTurnstileToken = parsedObj.turnstileToken.trim();
     }
 
     // Reconstruct a fresh Request so downstream handlers can read `request.text()` / `request.json()` cleanly
@@ -984,49 +666,12 @@ export async function enforceSecurityGateway(
     });
   }
 
-  // 6. Cloudflare Turnstile verification where required
-  let turnstileMode: 'verified' | 'not-required' | 'dev-bypass' = 'not-required';
-  if (policy.requiresTurnstile) {
-    const headerToken = (request.headers.get('x-turnstile-token') || '').trim();
-    const token = headerToken || bodyTurnstileToken;
-
-    const turnstileCheck = await verifyTurnstile({
-      request,
-      policy,
-      token,
-      clientIp,
-      env,
-      devBypassAllowed,
-      fetchImpl,
-      nowMs,
-    });
-
-    if (!turnstileCheck.ok) {
-      return { ok: false, response: turnstileCheck.response };
-    }
-    turnstileMode = turnstileCheck.mode;
-  }
-
   return {
     ok: true,
     clientIpHash,
     request: downstreamRequest,
     bodyText,
     rateLimitMode: rateCheck.mode,
-    turnstileMode,
-  };
-}
-
-export function buildPublicSecurityConfig(env: Record<string, string | undefined>): {
-  turnstileEnabled: boolean;
-  siteKey: string | null;
-} {
-  const siteKey = (env.TURNSTILE_SITE_KEY || env.VITE_TURNSTILE_SITE_KEY || '').trim();
-  const secretKey = (env.TURNSTILE_SECRET_KEY || '').trim();
-  const enabled = Boolean(siteKey && secretKey);
-  return {
-    turnstileEnabled: enabled,
-    siteKey: enabled ? siteKey : null,
   };
 }
 

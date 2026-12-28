@@ -29,7 +29,7 @@ export function sanitizeDiagnosticMessage(input: unknown, maxLen = 160): string 
     .replace(/\bsk-[A-Za-z0-9_-]{16,}/g, '[REDACTED_KEY]')
     .replace(/([?&](?:key|token|secret|api_key|apikey)=)[^&\s]+/gi, '$1[REDACTED]')
     .replace(/\bauthorization\s*[:=]\s*(?:(?:Basic|Bearer|Digest|Token)\s+)?[^\s,;]+/gi, '[REDACTED_CREDENTIAL]')
-    .replace(/\b(?:x-goog-api-key|x-turnstile-token|secret|token|password|api[-_]?key)\s*[:=]\s*[^\s,;]+/gi, '[REDACTED_CREDENTIAL]')
+    .replace(/\b(?:x-goog-api-key|secret|token|password|api[-_]?key)\s*[:=]\s*[^\s,;]+/gi, '[REDACTED_CREDENTIAL]')
     .replace(/\s+/g, ' ')
     .trim();
 

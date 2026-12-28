@@ -11,7 +11,6 @@ import {
 } from '../../utils/transcriptParser.ts';
 import { sanitizeUserFacingError } from '../../utils/sanitizeMessage.ts';
 import { consumeNdjsonStream } from '../../utils/ndjsonStream.ts';
-import { TurnstileChallenge, TurnstileChallengeHandle } from '../TurnstileChallenge.tsx';
 
 interface TranscriptGeneratorProps {
   initialUrl?: string;
@@ -179,7 +178,6 @@ export const TranscriptGenerator: React.FC<TranscriptGeneratorProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [streamStatus, setStreamStatus] = useState<string | null>(null);
   const [loadingStepIndex, setLoadingStepIndex] = useState(0);
-  const turnstileRef = React.useRef<TurnstileChallengeHandle | null>(null);
   const abortControllerRef = React.useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -260,26 +258,10 @@ export const TranscriptGenerator: React.FC<TranscriptGeneratorProps> = ({
     abortControllerRef.current = requestController;
 
     try {
-      let turnstileToken: string | null = null;
-      try {
-        turnstileToken = (await turnstileRef.current?.requestToken()) ?? null;
-      } catch (verifyErr) {
-        setTranscriptData(null);
-        setErrorMessage(
-          verifyErr instanceof Error
-            ? verifyErr.message
-            : 'Human verification failed. Please try again.'
-        );
-        return;
-      }
-
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         Accept: 'application/x-ndjson, application/json',
       };
-      if (turnstileToken) {
-        headers['X-Turnstile-Token'] = turnstileToken;
-      }
 
       const response = await fetch('/api/transcript', {
         method: 'POST',
@@ -287,7 +269,6 @@ export const TranscriptGenerator: React.FC<TranscriptGeneratorProps> = ({
         signal: requestController.signal,
         body: JSON.stringify({
           url: raw.trim(),
-          ...(turnstileToken ? { turnstileToken } : {}),
         }),
       });
 
@@ -379,7 +360,6 @@ export const TranscriptGenerator: React.FC<TranscriptGeneratorProps> = ({
       if (abortControllerRef.current === requestController) {
         abortControllerRef.current = null;
       }
-      turnstileRef.current?.reset();
       setStreamStatus(null);
       setIsLoading(false);
     }
@@ -576,7 +556,6 @@ export const TranscriptGenerator: React.FC<TranscriptGeneratorProps> = ({
             </span>
           </div>
         )}
-        <TurnstileChallenge ref={turnstileRef} action="transcript" />
       </section>
 
       {/* 4. Results Area */}

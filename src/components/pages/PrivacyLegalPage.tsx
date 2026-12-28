@@ -87,37 +87,6 @@ export const PrivacyLegalPage: React.FC<PrivacyLegalPageProps> = ({
             Transcripts and thumbnails are provided for personal educational research, workflow acceleration, accessibility, and content improvement. Users are responsible for complying with YouTube's Terms of Service and applicable copyright laws.
           </p>
         </article>
-
-        <article className="bg-[#1C202A] border border-[#292E39] rounded-xl p-6 flex flex-col gap-3 shadow-xl">
-          <h2 className="text-lg font-bold text-white font-headline flex items-center gap-2">
-            <span className="material-symbols-outlined text-[#568DFF] text-[20px]">security</span>
-            <span>5. Cloudflare Turnstile and Bot Protection</span>
-          </h2>
-          <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
-            VidForge uses Cloudflare Turnstile, provided by Cloudflare, Inc., to help protect our website and services against automated abuse and malicious traffic.
-          </p>
-          <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
-            Turnstile evaluates technical signals from visitors&apos; browsers to help distinguish legitimate human activity from automated requests. These signals may include IP addresses, TLS fingerprints, browser user-agent information, and the associated site key and website origin.
-          </p>
-          <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
-            We use Invisible mode, which performs verification in the background without displaying a visible verification widget during normal operation.
-          </p>
-          <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
-            Cloudflare processes these signals to provide its security service and may also process them to improve Turnstile&apos;s bot-detection capabilities, as described in its privacy documentation.
-          </p>
-          <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
-            For more information about how Cloudflare processes information through Turnstile, please read the{' '}
-            <a
-              href="https://www.cloudflare.com/turnstile-privacy-policy/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#568DFF] hover:text-white underline underline-offset-2 transition-colors"
-            >
-              Cloudflare Turnstile Privacy Addendum
-            </a>
-            .
-          </p>
-        </article>
       </div>
     </div>
   );

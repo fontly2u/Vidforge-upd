@@ -29,7 +29,6 @@ const NEVER_CACHE_PREFIXES = [
   '/api/summarize-transcript',
   '/api/generate-tags',
   '/api/admin/ai-status',
-  '/api/security-config',
 ];
 
 const FONT_ORIGINS = new Set([

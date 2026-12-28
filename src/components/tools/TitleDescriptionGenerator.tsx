@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ViewState } from '../../types/index.ts';
 import { sanitizeUserFacingError } from '../../utils/sanitizeMessage.ts';
-import { TurnstileChallenge, TurnstileChallengeHandle } from '../TurnstileChallenge.tsx';
 
 interface TitleDescriptionGeneratorProps {
   onNavigate?: (view: ViewState) => void;
@@ -62,7 +61,6 @@ export const TitleDescriptionGenerator: React.FC<TitleDescriptionGeneratorProps>
   const [copiedTitleIdx, setCopiedTitleIdx] = useState<number | null>(null);
   const [copiedDesc, setCopiedDesc] = useState(false);
   const [copiedTag, setCopiedTag] = useState<string | null>(null);
-  const turnstileRef = React.useRef<TurnstileChallengeHandle | null>(null);
 
   const runGeneration = async (regenerate: boolean) => {
     if (isGenerating) return;
@@ -90,25 +88,10 @@ export const TitleDescriptionGenerator: React.FC<TitleDescriptionGeneratorProps>
     setCopiedDesc(false);
 
     try {
-      let turnstileToken: string | null = null;
-      try {
-        turnstileToken = (await turnstileRef.current?.requestToken()) ?? null;
-      } catch (verifyErr) {
-        setErrorMessage(
-          verifyErr instanceof Error
-            ? verifyErr.message
-            : 'Human verification failed. Please try again.'
-        );
-        return;
-      }
-
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       };
-      if (turnstileToken) {
-        headers['X-Turnstile-Token'] = turnstileToken;
-      }
 
       const response = await fetch('/api/generate-title-description', {
         method: 'POST',
@@ -122,7 +105,6 @@ export const TitleDescriptionGenerator: React.FC<TitleDescriptionGeneratorProps>
           keywords: keywords.trim(),
           regenerate,
           avoidTitles: regenerate ? titles.map((t) => t.title) : [],
-          ...(turnstileToken ? { turnstileToken } : {}),
         }),
       });
 
@@ -163,7 +145,6 @@ export const TitleDescriptionGenerator: React.FC<TitleDescriptionGeneratorProps>
         'Network error while contacting the server. Check your connection and try again.'
       );
     } finally {
-      turnstileRef.current?.reset();
       setIsGenerating(false);
     }
   };
@@ -337,8 +318,6 @@ export const TitleDescriptionGenerator: React.FC<TitleDescriptionGeneratorProps>
               <span>{errorMessage}</span>
             </div>
           )}
-
-          <TurnstileChallenge ref={turnstileRef} action="generate_title_description" />
 
           <button
             type="button"

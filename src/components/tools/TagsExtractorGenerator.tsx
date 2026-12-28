@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ViewState } from '../../types/index.ts';
 import { sanitizeUserFacingError } from '../../utils/sanitizeMessage.ts';
-import { TurnstileChallenge, TurnstileChallengeHandle } from '../TurnstileChallenge.tsx';
 
 interface VideoMetadataResponse {
   videoId: string;
@@ -69,7 +68,6 @@ export const TagsExtractorGenerator: React.FC<TagsExtractorGeneratorProps> = ({
   const [isGenerating, setIsGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [copiedGenerated, setCopiedGenerated] = useState(false);
-  const turnstileRef = React.useRef<TurnstileChallengeHandle | null>(null);
 
   const handleExtract = async () => {
     const trimmed = extractUrl.trim();
@@ -153,25 +151,10 @@ export const TagsExtractorGenerator: React.FC<TagsExtractorGeneratorProps> = ({
     setCopiedGenerated(false);
 
     try {
-      let turnstileToken: string | null = null;
-      try {
-        turnstileToken = (await turnstileRef.current?.requestToken()) ?? null;
-      } catch (verifyErr) {
-        setGenerateError(
-          verifyErr instanceof Error
-            ? verifyErr.message
-            : 'Human verification failed. Please try again.'
-        );
-        return;
-      }
-
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       };
-      if (turnstileToken) {
-        headers['X-Turnstile-Token'] = turnstileToken;
-      }
 
       const response = await fetch('/api/generate-tags', {
         method: 'POST',
@@ -181,7 +164,6 @@ export const TagsExtractorGenerator: React.FC<TagsExtractorGeneratorProps> = ({
           title: cleanTitle,
           regenerate,
           avoidTags: regenerate ? suggestedTags : [],
-          ...(turnstileToken ? { turnstileToken } : {}),
         }),
       });
 
@@ -214,7 +196,6 @@ export const TagsExtractorGenerator: React.FC<TagsExtractorGeneratorProps> = ({
         'Network error while contacting the server. Check your connection and try again.'
       );
     } finally {
-      turnstileRef.current?.reset();
       setIsGenerating(false);
     }
   };
@@ -496,8 +477,6 @@ export const TagsExtractorGenerator: React.FC<TagsExtractorGeneratorProps> = ({
                 <span>{generateError}</span>
               </div>
             )}
-
-            <TurnstileChallenge ref={turnstileRef} action="generate_tags" />
 
             <button
               type="button"

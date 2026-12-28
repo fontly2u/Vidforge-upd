@@ -12,10 +12,7 @@ import {
 } from './tagGenerator.ts';
 import { handleAiStatusRequest } from './aiStatus.ts';
 import { readRoutingPolicyFromEnv } from './modelRegistry.ts';
-import {
-  buildPublicSecurityConfig,
-  enforceSecurityGateway,
-} from './securityGuard.ts';
+import { enforceSecurityGateway } from './securityGuard.ts';
 import { logSafeDiagnostic } from './diagnostics.ts';
 import { SENSITIVE_JSON_HEADERS } from './httpHeaders.ts';
 import {
@@ -156,7 +153,6 @@ function buildGatewayHeaders(req: NodeReqLike): Headers {
     'accept',
     'host',
     'authorization',
-    'x-turnstile-token',
   ];
   for (const name of forwardNames) {
     const val = req.headers[name];
@@ -201,38 +197,6 @@ export function youtubeApiDevPlugin(): Plugin {
     apply: 'serve',
     configureServer(server) {
       const env = loadEnv(server.config.mode, process.cwd(), '');
-
-      server.middlewares.use('/api/security-config', async (req, res) => {
-        try {
-          const nodeReq = req as unknown as NodeReqLike;
-          const nodeRes = res as unknown as NodeResLike;
-          const mergedEnv = { ...env, ...process.env };
-          const host = (typeof req.headers.host === 'string' && req.headers.host) || 'localhost:3000';
-          const webReq = new Request(`http://${host}/api/security-config${req.url || ''}`, {
-            method: req.method || 'GET',
-            headers: buildGatewayHeaders(nodeReq),
-          });
-
-          const gate = await enforceSecurityGateway(webReq, 'security-config', {
-            env: mergedEnv,
-            trustedIp: nodeReq.socket?.remoteAddress,
-            allowDevBypass: true,
-          });
-          if (!gate.ok) {
-            await sendWebResponse(nodeRes, gate.response);
-            return;
-          }
-
-          nodeRes.statusCode = 200;
-          for (const [key, val] of Object.entries(SENSITIVE_JSON_HEADERS)) {
-            nodeRes.setHeader(key, val);
-          }
-          nodeRes.end(JSON.stringify(buildPublicSecurityConfig(mergedEnv)));
-        } catch (err) {
-          logSafeDiagnostic('error', 'dev-security-config', String(err ?? 'Unexpected error'));
-          sendJsonError(res as unknown as NodeResLike, 500, 'SERVER_ERROR', 'Unexpected server error.');
-        }
-      });
 
       server.middlewares.use('/api/youtube-metadata', async (req, res) => {
         try {
