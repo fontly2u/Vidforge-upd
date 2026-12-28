@@ -2,6 +2,9 @@
   command = "NODE_ENV=production npm run build"
   publish = "dist"
 
+[context.production.environment]
+  VITE_SITE_URL = "https://vidforgehq.netlify.app"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"

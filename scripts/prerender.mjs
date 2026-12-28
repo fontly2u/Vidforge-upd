@@ -25,7 +25,7 @@ function buildSitemapXml(routes, siteUrl) {
     return `<?xml version="1.0" encoding="UTF-8"?>
 <!--
   Production domain not configured yet (set VITE_SITE_URL at build time).
-  Once VITE_SITE_URL is configured (e.g. VITE_SITE_URL=https://your-domain.com npm run build),
+  Once VITE_SITE_URL is configured (e.g. VITE_SITE_URL=https://vidforgehq.netlify.app npm run build),
   canonical <url><loc>...</loc></url> entries for all ${routes.length} indexable routes below will be emitted automatically:
 ${routeComments}
 -->
