@@ -31,13 +31,31 @@ export interface PWAInstallState {
 }
 
 const DISMISS_STORAGE_KEY = 'vidforge_pwa_dismissed';
+const DISMISS_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+
+// Capture early beforeinstallprompt events fired before React mounts useEffect.
+let earlyDeferredPrompt: BeforeInstallPromptEvent | null = null;
+const earlyPromptListeners = new Set<(event: BeforeInstallPromptEvent | null) => void>();
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (event: Event) => {
+    event.preventDefault();
+    earlyDeferredPrompt = event as BeforeInstallPromptEvent;
+    earlyPromptListeners.forEach((listener) => listener(earlyDeferredPrompt));
+  });
+
+  window.addEventListener('appinstalled', () => {
+    earlyDeferredPrompt = null;
+    earlyPromptListeners.forEach((listener) => listener(null));
+  });
+}
 
 function detectStandalone(): boolean {
   if (typeof window === 'undefined') return false;
   try {
     if (window.matchMedia('(display-mode: standalone)').matches) return true;
     if (window.matchMedia('(display-mode: minimal-ui)').matches) return true;
-    if (window.matchMedia('(display-mode: fullscreen)').matches) return true;
+    if (window.matchMedia('(display-mode: window-controls-overlay)').matches) return true;
   } catch {
     // Ignore matchMedia errors in older browsers
   }
@@ -60,9 +78,32 @@ function detectIOSSafari(): boolean {
 function readDismissed(): boolean {
   if (typeof window === 'undefined') return true;
   try {
-    return window.localStorage.getItem(DISMISS_STORAGE_KEY) === 'true';
+    const raw = window.localStorage.getItem(DISMISS_STORAGE_KEY);
+    if (!raw) return false;
+
+    // Migrate legacy indefinite boolean dismissal so users stuck from older versions recover cleanly
+    if (raw === 'true') {
+      window.localStorage.removeItem(DISMISS_STORAGE_KEY);
+      return false;
+    }
+
+    const dismissedUntil = Number(raw);
+    if (!Number.isFinite(dismissedUntil) || Date.now() >= dismissedUntil) {
+      window.localStorage.removeItem(DISMISS_STORAGE_KEY);
+      return false;
+    }
+
+    return true;
   } catch {
     return false;
+  }
+}
+
+function writeDismissedCooldown(): void {
+  try {
+    window.localStorage.setItem(DISMISS_STORAGE_KEY, String(Date.now() + DISMISS_COOLDOWN_MS));
+  } catch {
+    // Ignore storage errors
   }
 }
 
@@ -70,7 +111,9 @@ export function usePWAInstall(): PWAInstallState {
   const [isStandalone, setIsStandalone] = useState<boolean>(() => detectStandalone());
   const [isDismissed, setIsDismissed] = useState<boolean>(() => readDismissed());
   const [isInstalled, setIsInstalled] = useState<boolean>(false);
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(
+    () => earlyDeferredPrompt
+  );
   const [isIOSSafari, setIsIOSSafari] = useState<boolean>(false);
 
   useEffect(() => {
@@ -79,78 +122,81 @@ export function usePWAInstall(): PWAInstallState {
     setIsStandalone(detectStandalone());
     setIsIOSSafari(detectIOSSafari());
     setIsDismissed(readDismissed());
+    if (earlyDeferredPrompt) {
+      setDeferredPrompt(earlyDeferredPrompt);
+    }
 
-    const handleBeforeInstallPrompt = (event: Event) => {
-      event.preventDefault();
-      setDeferredPrompt(event as BeforeInstallPromptEvent);
+    const handleEarlyPromptChange = (event: BeforeInstallPromptEvent | null) => {
+      setDeferredPrompt(event);
     };
+    earlyPromptListeners.add(handleEarlyPromptChange);
 
     const handleAppInstalled = () => {
+      earlyDeferredPrompt = null;
       setDeferredPrompt(null);
       setIsInstalled(true);
-      setIsStandalone(true);
-      try {
-        window.localStorage.setItem(DISMISS_STORAGE_KEY, 'true');
-      } catch {
-        // Ignore storage errors
-      }
+      setIsDismissed(false);
     };
 
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     window.addEventListener('appinstalled', handleAppInstalled);
 
-    let mediaQuery: MediaQueryList | null = null;
+    const mediaQueries: MediaQueryList[] = [];
     const handleDisplayModeChange = (e: MediaQueryListEvent) => {
       if (e.matches) {
         setIsStandalone(true);
+        earlyDeferredPrompt = null;
         setDeferredPrompt(null);
       }
     };
 
-    try {
-      mediaQuery = window.matchMedia('(display-mode: standalone)');
-      if (typeof mediaQuery.addEventListener === 'function') {
-        mediaQuery.addEventListener('change', handleDisplayModeChange);
+    for (const query of [
+      '(display-mode: standalone)',
+      '(display-mode: minimal-ui)',
+      '(display-mode: window-controls-overlay)',
+    ]) {
+      try {
+        const mq = window.matchMedia(query);
+        if (typeof mq.addEventListener === 'function') {
+          mq.addEventListener('change', handleDisplayModeChange);
+          mediaQueries.push(mq);
+        }
+      } catch {
+        // Ignore unsupported media queries
       }
-    } catch {
-      mediaQuery = null;
     }
 
     return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      earlyPromptListeners.delete(handleEarlyPromptChange);
       window.removeEventListener('appinstalled', handleAppInstalled);
-      if (mediaQuery && typeof mediaQuery.removeEventListener === 'function') {
-        mediaQuery.removeEventListener('change', handleDisplayModeChange);
+      for (const mq of mediaQueries) {
+        if (typeof mq.removeEventListener === 'function') {
+          mq.removeEventListener('change', handleDisplayModeChange);
+        }
       }
     };
   }, []);
 
   const dismiss = useCallback(() => {
     setIsDismissed(true);
-    try {
-      window.localStorage.setItem(DISMISS_STORAGE_KEY, 'true');
-    } catch {
-      // Ignore storage errors
-    }
+    writeDismissedCooldown();
   }, []);
 
   const promptInstall = useCallback(async (): Promise<'accepted' | 'dismissed' | 'unavailable'> => {
-    if (!deferredPrompt) return 'unavailable';
+    const promptEvent = deferredPrompt || earlyDeferredPrompt;
+    if (!promptEvent) return 'unavailable';
     try {
-      await deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
+      await promptEvent.prompt();
+      const { outcome } = await promptEvent.userChoice;
       // Deferred prompt events can only be consumed once
+      earlyDeferredPrompt = null;
       setDeferredPrompt(null);
       if (outcome === 'accepted') {
         setIsInstalled(true);
-        try {
-          window.localStorage.setItem(DISMISS_STORAGE_KEY, 'true');
-        } catch {
-          // Ignore storage errors
-        }
+        setIsDismissed(false);
       }
       return outcome;
     } catch {
+      earlyDeferredPrompt = null;
       setDeferredPrompt(null);
       return 'unavailable';
     }
