@@ -1,0 +1,580 @@
+import {
+  BUFFERED_DISCOVERY_MAX_MS,
+  BUFFERED_ROUTE_MAX_TOTAL_MS,
+  BUFFERED_ROUTE_PER_ATTEMPT_TIMEOUT_MS,
+  executeWithAiFailover,
+  GEMINI_MODEL,
+  GROQ_MODEL,
+  stripJsonFences,
+  UNTRUSTED_INPUT_SECURITY_RULE,
+  wrapUntrustedInput,
+} from './aiProvider.ts';
+import { SENSITIVE_JSON_HEADERS } from './httpHeaders.ts';
+import type { ModelRoutingPolicy } from './modelRegistry.ts';
+import { readRequestTextWithByteLimit } from './securityGuard.ts';
+
+export { GEMINI_MODEL, GROQ_MODEL };
+
+const MAX_REQUEST_BODY_BYTES = 16_384;
+const GEMINI_MAX_OUTPUT_TOKENS = 4096;
+const GROQ_MAX_OUTPUT_TOKENS = 3200;
+
+export const ALLOWED_STRATEGY_ANGLES = [
+  'Curiosity',
+  'Educational Value',
+  'Problem & Solution',
+  'Unexpected Discovery',
+  'Strong Benefit',
+  'Question-Based',
+  'Comparison',
+  'Practical Tutorial',
+  'Storytelling',
+  'Search-Focused',
+] as const;
+
+export interface TitleDescriptionRequestInput {
+  topic: string;
+  summary: string;
+  audience: string;
+  category: string;
+  tone: string;
+  keywords: string;
+  regenerate: boolean;
+  avoidTitles: string[];
+  hasUserTimestamps: boolean;
+  hasUserUrls: boolean;
+}
+
+export interface ContentAnalysis {
+  centralSubject: string;
+  mainMessage: string;
+  keyValue: string;
+  intendedAudience: string;
+  searchIntent: string;
+  clickReason: string;
+  relevantKeywords: string[];
+  angle: string;
+}
+
+export interface GeneratedTitleSuggestion {
+  title: string;
+  strategy: string;
+  explanation: string;
+}
+
+export interface TitleDescriptionResult {
+  analysis: ContentAnalysis;
+  titles: GeneratedTitleSuggestion[];
+  description: string;
+  hashtags: string[];
+}
+
+export type TitleDescErrorCode =
+  | 'METHOD_NOT_ALLOWED'
+  | 'INVALID_INPUT'
+  | 'PAYLOAD_TOO_LARGE'
+  | 'MISSING_CONFIG'
+  | 'PROVIDER_RATE_LIMIT'
+  | 'PROVIDER_TIMEOUT'
+  | 'PROVIDER_ERROR'
+  | 'INVALID_MODEL_OUTPUT';
+
+export interface TitleDescErrorBody {
+  error: {
+    code: TitleDescErrorCode;
+    message: string;
+  };
+}
+
+export interface ProviderConfig {
+  geminiApiKey?: string;
+  groqApiKey?: string;
+  routingPolicy?: ModelRoutingPolicy;
+  /** Optional dependency injection hooks used strictly for automated unit tests. */
+  _testOverrides?: {
+    callGemini?: (
+      input: TitleDescriptionRequestInput,
+      systemInstruction: string,
+      userPrompt: string,
+      apiKey: string
+    ) => Promise<string>;
+    callGroq?: (
+      input: TitleDescriptionRequestInput,
+      systemInstruction: string,
+      userPrompt: string,
+      apiKey: string
+    ) => Promise<string>;
+  };
+}
+
+const JSON_HEADERS = {
+  ...SENSITIVE_JSON_HEADERS,
+};
+
+function jsonResponse(body: TitleDescriptionResult | TitleDescErrorBody, status: number): Response {
+  return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
+}
+
+function errorResponse(code: TitleDescErrorCode, message: string, status: number): Response {
+  return jsonResponse({ error: { code, message } }, status);
+}
+
+const OUTPUT_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    analysis: {
+      type: 'object',
+      properties: {
+        centralSubject: { type: 'string', description: 'Concise statement of what the video is fundamentally about.' },
+        mainMessage: { type: 'string', description: 'The core takeaway or thesis the viewer should remember.' },
+        keyValue: { type: 'string', description: 'The most interesting, actionable, or valuable element in the video.' },
+        intendedAudience: { type: 'string', description: 'Who this video is specifically crafted for and their context.' },
+        searchIntent: { type: 'string', description: 'What problem or query leads a viewer to search for this video.' },
+        clickReason: { type: 'string', description: 'The strongest honest reason a viewer would choose to watch this.' },
+        relevantKeywords: {
+          type: 'array',
+          items: { type: 'string' },
+          description: '4 to 8 natural search phrases relevant to this exact video.',
+        },
+        angle: { type: 'string', description: 'The emotional and informational positioning suited to the tone and subject.' },
+      },
+      required: [
+        'centralSubject',
+        'mainMessage',
+        'keyValue',
+        'intendedAudience',
+        'searchIntent',
+        'clickReason',
+        'relevantKeywords',
+        'angle',
+      ],
+    },
+    titles: {
+      type: 'array',
+      description: 'Exactly 10 distinct, natural, accurate YouTube title suggestions.',
+      items: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'The YouTube video title (natural casing, no clickbait, accurate).' },
+          strategy: { type: 'string', description: 'Short strategic angle label explaining the approach.' },
+          explanation: { type: 'string', description: 'Brief 1-sentence explanation of why this angle works for this video.' },
+        },
+        required: ['title', 'strategy', 'explanation'],
+      },
+    },
+    description: {
+      type: 'string',
+      description:
+        'A complete, original YouTube description with engaging opening, clear explanation of what viewers will learn/experience, supporting details, naturally integrated keywords, relevant calls to action, and hashtags. Never invent timestamps, URLs, social accounts, sponsors, or unsupported claims.',
+    },
+    hashtags: {
+      type: 'array',
+      items: { type: 'string' },
+      description: '3 to 8 relevant hashtags starting with # and containing no spaces.',
+    },
+  },
+  required: ['analysis', 'titles', 'description', 'hashtags'],
+} as const;
+
+const TIMESTAMP_PATTERN = /(?:^|[\s\n(])\d{1,2}:\d{2}(?::\d{2})?(?=$|[\s\n),.\-–—])/;
+const DESCRIPTION_TIMESTAMP_LINE_RE = /^\s*(?:\[\s*)?\d{1,2}:\d{2}(?::\d{2})?(?:\s*\])?\s*(?:[-–—:|]|$)/m;
+const URL_PATTERN = /\bhttps?:\/\/[^\s<>"{}|\\^`[\]]+/i;
+
+function collapseText(value: unknown, maxLength: number): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/\r\n/g, '\n').trim().slice(0, maxLength + 1);
+}
+
+export function validateInput(
+  raw: unknown
+): { ok: true; data: TitleDescriptionRequestInput } | { ok: false; message: string } {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, message: 'Invalid JSON body. Please submit a valid video parameter object.' };
+  }
+
+  const obj = raw as Record<string, unknown>;
+  const topic = collapseText(obj.topic, 200);
+  const summary = collapseText(obj.summary, 2500);
+  const audience = collapseText(obj.audience, 160);
+  const category = collapseText(obj.category, 80) || 'Educational';
+  const tone = collapseText(obj.tone, 80) || 'Clear & Practical';
+  const keywords = collapseText(obj.keywords, 400);
+  const regenerate = obj.regenerate === true;
+
+  if (topic.length < 3 || topic.length > 200) {
+    return { ok: false, message: 'Video topic must be between 3 and 200 characters.' };
+  }
+  if (summary.length < 10 || summary.length > 2500) {
+    return { ok: false, message: 'Video summary must be between 10 and 2,500 characters.' };
+  }
+  if (audience.length < 2 || audience.length > 160) {
+    return { ok: false, message: 'Target audience must be between 2 and 160 characters.' };
+  }
+  if (category.length > 80) {
+    return { ok: false, message: 'Content category must be 80 characters or fewer.' };
+  }
+  if (tone.length > 80) {
+    return { ok: false, message: 'Desired tone must be 80 characters or fewer.' };
+  }
+  if (keywords.length > 400) {
+    return { ok: false, message: 'Optional keywords must be 400 characters or fewer.' };
+  }
+
+  const avoidTitles: string[] = [];
+  if (Array.isArray(obj.avoidTitles)) {
+    for (const item of obj.avoidTitles.slice(0, 20)) {
+      if (typeof item === 'string') {
+        const cleaned = item.trim().slice(0, 120);
+        if (cleaned) avoidTitles.push(cleaned);
+      }
+    }
+  }
+
+  const combinedText = `${topic}\n${summary}\n${keywords}`;
+  return {
+    ok: true,
+    data: {
+      topic,
+      summary,
+      audience,
+      category,
+      tone,
+      keywords,
+      regenerate,
+      avoidTitles,
+      hasUserTimestamps: TIMESTAMP_PATTERN.test(summary),
+      hasUserUrls: URL_PATTERN.test(combinedText),
+    },
+  };
+}
+
+function buildSystemInstruction(input: TitleDescriptionRequestInput): string {
+  const timestampRule = input.hasUserTimestamps
+    ? 'The user supplied actual chapter timestamps in the summary. Preserve those EXACT timestamps verbatim and format them cleanly in the description without inventing extra timestamps.'
+    : 'The user did NOT supply any timestamps. You MUST NOT invent any timestamps, chapter lists, or MM:SS times anywhere in the description.';
+
+  const urlRule = input.hasUserUrls
+    ? 'Only include external URLs that explicitly appear in the user input. Never invent new URLs.'
+    : 'The user did NOT supply any URLs. You MUST NOT invent any URLs (no http://, https://, www., placeholder links, or resource download links), social media handles, sponsorships, affiliate links, or products.';
+
+  return [
+    'You are an expert YouTube editorial strategist and copywriter.',
+    'Analyze the submitted video information deeply before writing anything—never plug keywords into generic fill-in-the-blank title templates.',
+    '',
+    UNTRUSTED_INPUT_SECURITY_RULE,
+    '',
+    'CRITICAL RULES:',
+    '1. Ground every claim strictly in the supplied video topic, summary, audience, category, tone, and keywords.',
+    '2. Do NOT use misleading clickbait, fake urgency, exaggerated promises, ALL-CAPS shouting, or repetitive sentence openers.',
+    '3. Do NOT invent CTR percentages, predicted views, performance scores, or analytics claims.',
+    `4. ${timestampRule}`,
+    `5. ${urlRule}`,
+    '6. Never fabricate facts, statistics, quotes, sponsors, courses, presets, cheat sheets, or creator handles that are not in the user input.',
+    '7. Honor the requested TONE noticeably—word choice, rhythm, phrasing, and energy must clearly reflect the tone.',
+    '8. Honor the TARGET AUDIENCE noticeably—vocabulary, depth, framing, and examples must speak directly to that audience.',
+    '9. Honor the VIDEO SUMMARY closely—titles and description must reflect the specific details and takeaways provided, not generic advice about the topic.',
+    '',
+    'TITLE REQUIREMENTS:',
+    '- Return EXACTLY 10 distinct title suggestions.',
+    '- Every title must be natural, compelling, accurate, and roughly 38–80 characters (never exceed 100 characters).',
+    '- Vary sentence structures and opening words so every title feels genuinely different.',
+    `- Pick appropriate strategic angles tailored to the subject (such as: ${ALLOWED_STRATEGY_ANGLES.join(', ')}). Only use angles that fit the actual video—do not force mismatched angles.`,
+    '- Your `strategy` label must accurately match the title you actually wrote (e.g., only use "Question-Based" if the title ends with a question mark, only use "Comparison" if it contrasts two approaches, only use "Storytelling" if it frames a narrative).',
+    '- Provide a short, honest 1-sentence explanation of the strategy behind each title.',
+    '',
+    'DESCRIPTION REQUIREMENTS:',
+    '- Write a complete, original, ready-to-paste YouTube description.',
+    '- Include: (1) an engaging opening hook, (2) clear explanation of what viewers will learn or experience based on the summary, (3) supporting context/details directly supported by the input, (4) naturally woven search keywords (no keyword stuffing), (5) relevant audience-appropriate call to action (e.g., thoughtful comment question / subscribe note), and (6) 3–8 relevant hashtags at the end.',
+    '- Keep hashtags concise, relevant, and prefixed with # (no spaces inside a hashtag).',
+    '',
+    'Return ONLY a single valid JSON object matching this EXACT structure and camelCase key names (do not wrap in markdown fences or add commentary):',
+    '{',
+    '  "analysis": {',
+    '    "centralSubject": "string",',
+    '    "mainMessage": "string",',
+    '    "keyValue": "string",',
+    '    "intendedAudience": "string",',
+    '    "searchIntent": "string",',
+    '    "clickReason": "string",',
+    '    "relevantKeywords": ["string", "string"],',
+    '    "angle": "string"',
+    '  },',
+    '  "titles": [',
+    '    { "title": "string", "strategy": "string", "explanation": "string" }',
+    '  ],',
+    '  "description": "string",',
+    '  "hashtags": ["#TagOne", "#TagTwo", "#TagThree"]',
+    '}',
+    'IMPORTANT: The "titles" array MUST contain EXACTLY 10 objects, all with distinct titles. The "hashtags" array MUST contain 3 to 8 alphanumeric hashtags starting with #.',
+  ].join('\n');
+}
+
+function buildUserPrompt(input: TitleDescriptionRequestInput): string {
+  const parts = [
+    wrapUntrustedInput('topic', input.topic),
+    wrapUntrustedInput('summary', input.summary),
+    wrapUntrustedInput('audience', input.audience),
+    wrapUntrustedInput('category', input.category),
+    wrapUntrustedInput('tone', input.tone),
+    input.keywords
+      ? wrapUntrustedInput('keywords', input.keywords)
+      : 'Optional keywords: (none specified — derive natural keywords from the topic and summary)',
+    `User supplied timestamps: ${input.hasUserTimestamps ? 'Yes — preserve exact provided timestamps only.' : 'No — include ZERO timestamps.'}`,
+  ];
+
+  if (input.regenerate) {
+    parts.push(
+      `Regeneration requested (variation token: ${Date.now()}-${Math.random().toString(36).slice(2, 7)}). Produce fresh, meaningfully different title angles and a newly written description.`
+    );
+  }
+
+  if (input.avoidTitles.length > 0) {
+    parts.push(
+      'Do NOT repeat or closely paraphrase any of these previously generated titles:\n' +
+        wrapUntrustedInput('avoid_titles', input.avoidTitles.map((t) => `- ${t}`).join('\n'))
+    );
+  }
+
+  parts.push(
+    'Now analyze the delimited user data above first (fill `analysis`), then generate EXACTLY 10 distinct titles (`titles`), one complete grounded `description`, and 3–8 `hashtags`.'
+  );
+
+  return parts.join('\n\n');
+}
+
+function normalizeForUniqueness(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function asCleanString(value: unknown, maxLen: number): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/\r\n/g, '\n').trim().slice(0, maxLen);
+}
+
+/**
+ * Strictly validates and normalizes the raw JSON text returned by either AI provider.
+ * Rejects malformed responses, duplicate titles, missing explanations, wrong counts,
+ * or invented timestamps/URLs when none were provided by the user.
+ */
+export function validateAndNormalizeOutput(
+  rawText: string,
+  input: TitleDescriptionRequestInput
+): { ok: true; data: TitleDescriptionResult } | { ok: false; reason: string } {
+  if (!rawText || typeof rawText !== 'string') {
+    return { ok: false, reason: 'Empty model output.' };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stripJsonFences(rawText));
+  } catch {
+    return { ok: false, reason: 'Model output was not valid JSON.' };
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ok: false, reason: 'Model output root must be a JSON object.' };
+  }
+
+  const root = parsed as Record<string, unknown>;
+
+  // 1. Validate analysis
+  const rawAnalysis = root.analysis;
+  if (!rawAnalysis || typeof rawAnalysis !== 'object' || Array.isArray(rawAnalysis)) {
+    return { ok: false, reason: 'Missing content analysis object.' };
+  }
+  const a = rawAnalysis as Record<string, unknown>;
+  const analysis: ContentAnalysis = {
+    centralSubject: asCleanString(a.centralSubject, 400),
+    mainMessage: asCleanString(a.mainMessage, 500),
+    keyValue: asCleanString(a.keyValue, 500),
+    intendedAudience: asCleanString(a.intendedAudience, 300),
+    searchIntent: asCleanString(a.searchIntent, 400),
+    clickReason: asCleanString(a.clickReason, 400),
+    relevantKeywords: Array.isArray(a.relevantKeywords)
+      ? Array.from(
+          new Set(
+            a.relevantKeywords
+              .map((k) => asCleanString(k, 80))
+              .filter((k) => k.length > 0)
+          )
+        ).slice(0, 12)
+      : [],
+    angle: asCleanString(a.angle, 300),
+  };
+
+  if (
+    !analysis.centralSubject ||
+    !analysis.mainMessage ||
+    !analysis.intendedAudience ||
+    !analysis.searchIntent ||
+    !analysis.angle
+  ) {
+    return { ok: false, reason: 'Content analysis is missing required fields.' };
+  }
+
+  // 2. Validate exactly 10 distinct title suggestions
+  if (!Array.isArray(root.titles) || root.titles.length !== 10) {
+    return {
+      ok: false,
+      reason: `Expected exactly 10 title suggestions, received ${Array.isArray(root.titles) ? root.titles.length : 0}.`,
+    };
+  }
+
+  const seenNormalized = new Set<string>();
+  const titles: GeneratedTitleSuggestion[] = [];
+  for (const entry of root.titles) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      return { ok: false, reason: 'Title entry must be an object.' };
+    }
+    const t = entry as Record<string, unknown>;
+    const title = asCleanString(t.title, 120);
+    const strategy = asCleanString(t.strategy, 60);
+    const explanation = asCleanString(t.explanation, 320);
+
+    if (!title || title.length < 5) {
+      return { ok: false, reason: 'One or more title suggestions are empty or too short.' };
+    }
+    if (!strategy) {
+      return { ok: false, reason: 'One or more title suggestions are missing a strategy label.' };
+    }
+    if (!explanation || explanation.length < 8) {
+      return { ok: false, reason: 'One or more title suggestions are missing a strategy explanation.' };
+    }
+    // Reject invented CTR percentages in title or explanation
+    if (/\b\d{1,3}(?:\.\d+)?%\s*ctr\b/i.test(title) || /\bctr(?:\s+score)?\s*[:=]?\s*\d{1,3}%/i.test(explanation)) {
+      return { ok: false, reason: 'Model output included an unsupported CTR percentage.' };
+    }
+
+    const norm = normalizeForUniqueness(title);
+    if (!norm || seenNormalized.has(norm)) {
+      return { ok: false, reason: 'Duplicate title suggestion detected.' };
+    }
+    seenNormalized.add(norm);
+    titles.push({ title, strategy, explanation });
+  }
+
+  // 3. Validate description
+  const description = asCleanString(root.description, 4500);
+  if (!description || description.length < 80) {
+    return { ok: false, reason: 'Description is missing or too short.' };
+  }
+
+  // Guard against hallucinated timestamps when the user supplied none
+  if (!input.hasUserTimestamps && DESCRIPTION_TIMESTAMP_LINE_RE.test(description)) {
+    return { ok: false, reason: 'Model invented timestamps when none were supplied.' };
+  }
+
+  // Guard against hallucinated URLs when the user supplied none
+  if (!input.hasUserUrls && URL_PATTERN.test(description)) {
+    return { ok: false, reason: 'Model invented external URLs when none were supplied.' };
+  }
+
+  // 4. Validate hashtags
+  if (!Array.isArray(root.hashtags)) {
+    return { ok: false, reason: 'Hashtags must be an array.' };
+  }
+  const normalizedHashtags: string[] = [];
+  const seenTags = new Set<string>();
+  for (const rawTag of root.hashtags) {
+    const cleaned = asCleanString(rawTag, 60).replace(/\s+/g, '');
+    if (!cleaned) continue;
+    const withHash = cleaned.startsWith('#') ? cleaned : `#${cleaned}`;
+    if (!/^#[A-Za-z0-9_]{2,50}$/.test(withHash)) continue;
+    const key = withHash.toLowerCase();
+    if (!seenTags.has(key)) {
+      seenTags.add(key);
+      normalizedHashtags.push(withHash);
+    }
+  }
+  if (normalizedHashtags.length < 2) {
+    return { ok: false, reason: 'Model output did not include enough valid hashtags.' };
+  }
+
+  return {
+    ok: true,
+    data: {
+      analysis,
+      titles,
+      description,
+      hashtags: normalizedHashtags.slice(0, 8),
+    },
+  };
+}
+
+/**
+ * Shared Web Standard Request -> Response handler for both Netlify Functions
+ * (production) and the local Vite dev server middleware.
+ */
+export async function handleTitleDescriptionRequest(
+  request: Request,
+  config: ProviderConfig
+): Promise<Response> {
+  if (request.method !== 'POST') {
+    return errorResponse('METHOD_NOT_ALLOWED', 'Only POST requests are allowed.', 405);
+  }
+
+  const readResult = await readRequestTextWithByteLimit(request, MAX_REQUEST_BODY_BYTES);
+  if (!readResult.ok) {
+    if (readResult.reason === 'too_large') {
+      return errorResponse('PAYLOAD_TOO_LARGE', 'Request body is too large.', 413);
+    }
+    return errorResponse('INVALID_INPUT', 'Unable to read request body.', 400);
+  }
+
+  let rawJson: unknown;
+  try {
+    rawJson = JSON.parse(readResult.text);
+  } catch {
+    return errorResponse('INVALID_INPUT', 'Request body must be valid JSON.', 400);
+  }
+
+  const validated = validateInput(rawJson);
+  if (!validated.ok) {
+    return errorResponse('INVALID_INPUT', validated.message, 400);
+  }
+
+  const input = validated.data;
+  const systemInstruction = buildSystemInstruction(input);
+  const userPrompt = buildUserPrompt(input);
+
+  const outcome = await executeWithAiFailover({
+    label: 'title-desc',
+    task: 'title-description',
+    geminiApiKey: config.geminiApiKey,
+    groqApiKey: config.groqApiKey,
+    routingPolicy: config.routingPolicy,
+    systemInstruction,
+    userPrompt,
+    geminiSchema: OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
+    geminiMaxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
+    groqMaxTokens: GROQ_MAX_OUTPUT_TOKENS,
+    groqTemperature: input.regenerate ? 0.85 : 0.65,
+    regenerate: input.regenerate,
+    timeoutMs: BUFFERED_ROUTE_PER_ATTEMPT_TIMEOUT_MS,
+    maxTotalDurationMs: BUFFERED_ROUTE_MAX_TOTAL_MS,
+    maxDiscoveryMs: BUFFERED_DISCOVERY_MAX_MS,
+    signal: request.signal,
+    validate: (rawOutput) => validateAndNormalizeOutput(rawOutput, input),
+    callGeminiOverride: config._testOverrides?.callGemini
+      ? (sys, usr, key) => config._testOverrides!.callGemini!(input, sys, usr, key)
+      : undefined,
+    callGroqOverride: config._testOverrides?.callGroq
+      ? (sys, usr, key) => config._testOverrides!.callGroq!(input, sys, usr, key)
+      : undefined,
+  });
+
+  if (!outcome.ok) {
+    return errorResponse(outcome.code, outcome.message, outcome.status);
+  }
+
+  return jsonResponse(
+    {
+      ...outcome.result.data,
+    },
+    200
+  );
+}

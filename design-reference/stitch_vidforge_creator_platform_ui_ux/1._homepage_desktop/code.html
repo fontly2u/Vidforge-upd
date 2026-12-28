@@ -1,0 +1,598 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VidForge — Create Smarter. Grow Faster.</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FF4545',
+        'on-primary': '#0B0D12',
+        'primary-hover': '#FF5450',
+        'primary-tint': '#410004',
+        'secondary': '#2878FF',
+        'on-secondary': '#0B0D12',
+        'secondary-hover': '#568DFF',
+        'secondary-tint': '#001945',
+        'surface': '#0B0D12',
+        'on-surface': '#FFFFFF',
+        'surface-secondary': '#171A22',
+        'on-surface-secondary': '#FFFFFF',
+        'surface-elevated': '#1C202A',
+        'on-surface-elevated': '#FFFFFF',
+        'surface-subtle': '#222734',
+        'on-surface-muted': '#A1A7B3',
+        'outline': '#292E39',
+        'outline-strong': '#3A4150',
+        'success': '#25C685',
+        'on-success': '#0B0D12',
+        'success-tint': '#0D2B20',
+        'warning': '#FFB547',
+        'on-warning': '#0B0D12',
+        'warning-tint': '#2E210C',
+        'error': '#FF5449',
+        'on-error': '#0B0D12',
+        'error-tint': '#3B1210',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section-sm': '40px',
+        'section-md': '56px',
+        'page-x-mobile': '16px',
+        'page-x-desktop': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Header -->
+  <header class="bg-surface-secondary border-b border-outline sticky top-0 z-40">
+    <div class="max-w-[1200px] mx-auto px-4 sm:px-page-x-desktop h-16 flex items-center justify-between gap-4 sm:gap-6">
+      <div class="flex items-center gap-8">
+        <a href="HomepageDesktop.html" class="flex items-center gap-2.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M5 7L12.5 25H16.5L11 7H5Z" fill="#FFFFFF"></path>
+            <path d="M15.5 7L27 16L15.5 25L18.5 16L15.5 7Z" fill="#FF4545"></path>
+          </svg>
+          <span class="font-headline text-title-lg text-on-surface tracking-tight">VID<span class="text-primary">FORGE</span></span>
+        </a>
+        <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-6">
+          <a href="#" aria-current="page" class="font-label text-label-lg text-on-surface border-b-2 border-secondary py-5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">Home</a>
+          <a href="../all-tools-desktop/AllToolsDesktop.html" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface py-5 whitespace-nowrap transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded-sm">All Tools</a>
+          <a href="#popular-tools" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface py-5 whitespace-nowrap transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded-sm">YouTube Tools</a>
+          <a href="../about-page/AboutPage.html" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface py-5 whitespace-nowrap transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded-sm">About</a>
+          <a href="../help-faq-page/HelpFaqPage.html" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface py-5 whitespace-nowrap transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded-sm">Help</a>
+        </nav>
+      </div>
+      <div class="relative hidden md:flex items-center w-64 shrink-0">
+        <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-3 pointer-events-none" aria-hidden="true">search</span>
+        <input type="search" aria-label="Search tools" placeholder="Search tools..." class="w-full h-10 pl-9 pr-10 rounded bg-surface border border-outline text-on-surface placeholder-on-surface-muted font-body text-body-md focus:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+        <kbd class="absolute right-2.5 px-1.5 py-0.5 text-[11px] font-mono text-on-surface-muted bg-surface-elevated border border-outline rounded-sm pointer-events-none">/</kbd>
+      </div>
+      <div class="flex md:hidden items-center gap-2">
+        <a href="../search-results-state/SearchResultsState.html" aria-label="Search tools" class="inline-flex items-center justify-center w-11 h-11 rounded bg-surface-elevated border border-outline text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">search</span>
+        </a>
+        <a href="../mobile-nav-state/MobileNavState.html" aria-label="Open menu" class="inline-flex items-center justify-center w-11 h-11 rounded bg-surface-elevated border border-outline text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1">
+    <!-- Hero Section: 12-column asymmetric split with Quick-Launch Studio Panel -->
+    <section class="max-w-[1200px] mx-auto px-4 sm:px-page-x-desktop pt-10 pb-10 border-b border-outline">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        <!-- Left Column (7 cols): Value Proposition + Search + CTAs -->
+        <div class="lg:col-span-7 flex flex-col gap-5">
+          <div class="inline-flex items-center gap-2.5 bg-surface-elevated border border-outline px-3 py-1 rounded-full w-fit">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="font-label text-label-sm text-on-surface">100% Free Core Tools · No Account Required</span>
+          </div>
+          <h1 data-design-text-token="display-lg" class="font-display text-display-lg text-on-surface text-balance">
+            Everything You Need to Create Better YouTube Content.
+          </h1>
+          <p data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface-muted max-w-2xl text-pretty">
+            Free, fast browser tools to extract timestamped transcripts, download HD thumbnails, research tags, and draft stronger titles—without sign-ups or clutter.
+          </p>
+
+          <!-- Search + CTAs -->
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+            <div class="relative flex-1 max-w-md flex items-center">
+              <span class="material-symbols-outlined text-[20px] text-on-surface-muted absolute left-3.5 pointer-events-none" aria-hidden="true">search</span>
+              <input type="search" aria-label="Search for a creator tool" placeholder="Search for a creator tool..." class="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded bg-surface-secondary border border-outline text-on-surface placeholder-on-surface-muted font-body text-body-md focus:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+            </div>
+            <!-- COMPONENT: button-primary -->
+            <a href="#popular-tools" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg whitespace-nowrap transition-colors duration-state-change hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+              <span data-design-text-token="label-lg">Explore Free Tools</span>
+            </a>
+            <!-- COMPONENT: button-secondary -->
+            <a href="../all-tools-desktop/AllToolsDesktop.html" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded bg-surface-elevated border border-outline text-on-surface font-label text-label-lg whitespace-nowrap transition-colors duration-state-change hover:border-outline-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+              <span data-design-text-token="label-lg">Browse YouTube Tools</span>
+            </a>
+          </div>
+
+          <!-- Compact Trust Strip -->
+          <div class="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-on-surface-muted font-label text-label-sm">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px] text-success" aria-hidden="true">check_circle</span>
+              Free core suite
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px] text-secondary-hover" aria-hidden="true">bolt</span>
+              Instant browser export
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">lock_open</span>
+              No mandatory sign-up
+            </span>
+          </div>
+        </div>
+
+        <!-- Right Column (5 cols): Quick-Launch Studio Panel -->
+        <aside aria-label="Quick-launch creator suite" class="lg:col-span-5 bg-surface-secondary border border-outline rounded-lg p-5 flex flex-col gap-4">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-outline">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-primary" aria-hidden="true"></span>
+              <span class="font-title text-title-md text-on-surface">Quick Launch</span>
+            </div>
+            <span class="font-mono text-mono-sm text-secondary-hover bg-secondary-tint px-2.5 py-0.5 rounded-full">5 Active Tools</span>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <a href="../transcript-generator-desktop/TranscriptGeneratorDesktop.html" class="group flex items-center justify-between gap-3 p-2.5 rounded bg-surface-elevated border border-outline hover:border-outline-strong transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-8 h-8 rounded bg-primary-tint text-primary flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">subtitles</span>
+                </span>
+                <span class="font-label text-label-lg text-on-surface truncate">Transcript Generator</span>
+              </div>
+              <span class="font-mono text-mono-sm text-on-surface-muted group-hover:text-on-surface shrink-0">TXT · SRT</span>
+            </a>
+
+            <a href="../thumbnail-downloader-desktop/ThumbnailDownloaderDesktop.html" class="group flex items-center justify-between gap-3 p-2.5 rounded bg-surface-elevated border border-outline hover:border-outline-strong transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-8 h-8 rounded bg-primary-tint text-primary flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">image</span>
+                </span>
+                <span class="font-label text-label-lg text-on-surface truncate">Thumbnail Downloader</span>
+              </div>
+              <span class="font-mono text-mono-sm text-on-surface-muted group-hover:text-on-surface shrink-0">HD · 4K</span>
+            </a>
+
+            <a href="../tags-generator-desktop/TagsGeneratorDesktop.html" class="group flex items-center justify-between gap-3 p-2.5 rounded bg-surface-elevated border border-outline hover:border-outline-strong transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-8 h-8 rounded bg-secondary-tint text-secondary-hover flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">sell</span>
+                </span>
+                <span class="font-label text-label-lg text-on-surface truncate">Tags Extractor &amp; Generator</span>
+              </div>
+              <span class="font-mono text-mono-sm text-on-surface-muted group-hover:text-on-surface shrink-0">Extract + AI</span>
+            </a>
+
+            <a href="../title-generator-desktop/TitleGeneratorDesktop.html" class="group flex items-center justify-between gap-3 p-2.5 rounded bg-surface-elevated border border-outline hover:border-outline-strong transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-8 h-8 rounded bg-secondary-tint text-secondary-hover flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit_note</span>
+                </span>
+                <span class="font-label text-label-lg text-on-surface truncate">Title &amp; Description Generator</span>
+              </div>
+              <span class="font-mono text-mono-sm text-on-surface-muted group-hover:text-on-surface shrink-0">Titles · CTA</span>
+            </a>
+
+            <a href="../transcript-summarizer-desktop/TranscriptSummarizerDesktop.html" class="group flex items-center justify-between gap-3 p-2.5 rounded bg-surface-elevated border border-outline hover:border-outline-strong transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-8 h-8 rounded bg-secondary-tint text-secondary-hover flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">summarize</span>
+                </span>
+                <span class="font-label text-label-lg text-on-surface truncate">Transcript Summarizer</span>
+              </div>
+              <span class="font-mono text-mono-sm text-on-surface-muted group-hover:text-on-surface shrink-0">Chapters</span>
+            </a>
+          </div>
+
+          <!-- Sample Output Footer Strip -->
+          <div class="bg-surface border border-outline rounded px-3 py-2.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-mono text-mono-sm text-secondary-hover shrink-0">00:14</span>
+              <span class="font-body text-body-md text-on-surface-muted truncate">&#34;...clean audio and strong pacing keep viewers...&#34;</span>
+            </div>
+            <span class="font-label text-label-sm text-success shrink-0">Ready</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Popular Tools Section (Visible immediately) -->
+    <section id="popular-tools" class="max-w-[1200px] mx-auto px-4 sm:px-page-x-desktop py-12">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
+        <div class="flex flex-col gap-1">
+          <span class="font-mono text-mono-sm text-secondary-hover uppercase tracking-wider">01 / Core Suite</span>
+          <h2 class="font-headline text-headline-md text-on-surface">Popular YouTube Tools</h2>
+          <p class="font-body text-body-md text-on-surface-muted">Five focused, browser-ready utilities built for everyday creator workflows.</p>
+        </div>
+        <a href="../all-tools-desktop/AllToolsDesktop.html" class="font-label text-label-lg text-secondary-hover hover:text-on-surface whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded">View all categories →</a>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
+        <!-- Tool 1 -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-elevated border border-outline rounded-md p-6 flex flex-col justify-between gap-5 transition-colors duration-state-change hover:border-outline-strong">
+          <div class="flex flex-col gap-3.5">
+            <header class="flex items-center justify-between gap-3">
+              <div class="w-10 h-10 rounded bg-primary-tint flex items-center justify-center text-primary shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">subtitles</span>
+              </div>
+              <span data-design-text-token="label-sm" class="font-mono text-mono-sm text-on-surface-muted bg-surface-secondary border border-outline px-2.5 py-1 rounded-sm">TXT · SRT · VTT</span>
+            </header>
+            <div class="flex flex-col gap-1.5">
+              <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">YouTube Transcript Generator</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted text-pretty">Extract available video captions with timestamps and export to clean subtitle or text files.</p>
+            </div>
+          </div>
+          <footer class="pt-3.5 border-t border-outline flex items-center justify-between gap-3">
+            <a href="../transcript-generator-desktop/TranscriptGeneratorDesktop.html" class="inline-flex items-center gap-1.5 font-label text-label-lg text-secondary-hover hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded">
+              <span data-design-text-token="label-lg">Open Tool</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </a>
+            <span class="font-label text-label-sm text-success">Free</span>
+          </footer>
+        </article>
+
+        <!-- Tool 2 -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-elevated border border-outline rounded-md p-6 flex flex-col justify-between gap-5 transition-colors duration-state-change hover:border-outline-strong">
+          <div class="flex flex-col gap-3.5">
+            <header class="flex items-center justify-between gap-3">
+              <div class="w-10 h-10 rounded bg-primary-tint flex items-center justify-center text-primary shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">image</span>
+              </div>
+              <span data-design-text-token="label-sm" class="font-mono text-mono-sm text-on-surface-muted bg-surface-secondary border border-outline px-2.5 py-1 rounded-sm">HD · 4K · JPG</span>
+            </header>
+            <div class="flex flex-col gap-1.5">
+              <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">YouTube Thumbnail Downloader</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted text-pretty">Preview and download high-resolution video thumbnails across all available resolutions.</p>
+            </div>
+          </div>
+          <footer class="pt-3.5 border-t border-outline flex items-center justify-between gap-3">
+            <a href="../thumbnail-downloader-desktop/ThumbnailDownloaderDesktop.html" class="inline-flex items-center gap-1.5 font-label text-label-lg text-secondary-hover hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded">
+              <span data-design-text-token="label-lg">Open Tool</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </a>
+            <span class="font-label text-label-sm text-success">Free</span>
+          </footer>
+        </article>
+
+        <!-- Tool 3 -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-elevated border border-outline rounded-md p-6 flex flex-col justify-between gap-5 transition-colors duration-state-change hover:border-outline-strong">
+          <div class="flex flex-col gap-3.5">
+            <header class="flex items-center justify-between gap-3">
+              <div class="w-10 h-10 rounded bg-secondary-tint flex items-center justify-center text-secondary-hover shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">sell</span>
+              </div>
+              <span data-design-text-token="label-sm" class="font-mono text-mono-sm text-on-surface-muted bg-surface-secondary border border-outline px-2.5 py-1 rounded-sm">Extract + AI</span>
+            </header>
+            <div class="flex flex-col gap-1.5">
+              <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">YouTube Tags Extractor &amp; Generator</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted text-pretty">Inspect existing public video tags or generate topic-matched tags for new uploads.</p>
+            </div>
+          </div>
+          <footer class="pt-3.5 border-t border-outline flex items-center justify-between gap-3">
+            <a href="../tags-generator-desktop/TagsGeneratorDesktop.html" class="inline-flex items-center gap-1.5 font-label text-label-lg text-secondary-hover hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded">
+              <span data-design-text-token="label-lg">Open Tool</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </a>
+            <span class="font-label text-label-sm text-success">Free</span>
+          </footer>
+        </article>
+
+        <!-- Tool 4 -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-elevated border border-outline rounded-md p-6 flex flex-col justify-between gap-5 transition-colors duration-state-change hover:border-outline-strong">
+          <div class="flex flex-col gap-3.5">
+            <header class="flex items-center justify-between gap-3">
+              <div class="w-10 h-10 rounded bg-secondary-tint flex items-center justify-center text-secondary-hover shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit_note</span>
+              </div>
+              <span data-design-text-token="label-sm" class="font-mono text-mono-sm text-on-surface-muted bg-surface-secondary border border-outline px-2.5 py-1 rounded-sm">Titles · SEO</span>
+            </header>
+            <div class="flex flex-col gap-1.5">
+              <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">YouTube Title &amp; Description Generator</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted text-pretty">Draft clear title variations, structured descriptions, hashtags, and calls to action.</p>
+            </div>
+          </div>
+          <footer class="pt-3.5 border-t border-outline flex items-center justify-between gap-3">
+            <a href="../title-generator-desktop/TitleGeneratorDesktop.html" class="inline-flex items-center gap-1.5 font-label text-label-lg text-secondary-hover hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded">
+              <span data-design-text-token="label-lg">Open Tool</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </a>
+            <span class="font-label text-label-sm text-success">Free</span>
+          </footer>
+        </article>
+
+        <!-- Tool 5 -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-elevated border border-outline rounded-md p-6 flex flex-col justify-between gap-5 transition-colors duration-state-change hover:border-outline-strong">
+          <div class="flex flex-col gap-3.5">
+            <header class="flex items-center justify-between gap-3">
+              <div class="w-10 h-10 rounded bg-secondary-tint flex items-center justify-center text-secondary-hover shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">summarize</span>
+              </div>
+              <span data-design-text-token="label-sm" class="font-mono text-mono-sm text-on-surface-muted bg-surface-secondary border border-outline px-2.5 py-1 rounded-sm">TL;DR · Chapters</span>
+            </header>
+            <div class="flex flex-col gap-1.5">
+              <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">YouTube Transcript Summarizer</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted text-pretty">Turn long transcripts into concise summaries, key takeaways, or chapter breakdowns.</p>
+            </div>
+          </div>
+          <footer class="pt-3.5 border-t border-outline flex items-center justify-between gap-3">
+            <a href="../transcript-summarizer-desktop/TranscriptSummarizerDesktop.html" class="inline-flex items-center gap-1.5 font-label text-label-lg text-secondary-hover hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded">
+              <span data-design-text-token="label-lg">Open Tool</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </a>
+            <span class="font-label text-label-sm text-success">Free</span>
+          </footer>
+        </article>
+
+        <!-- Future Categories Architecture Slot -->
+        <article class="bg-surface-secondary border border-dashed border-outline rounded-md p-6 flex flex-col justify-between gap-5">
+          <div class="flex flex-col gap-3.5">
+            <header class="flex items-center justify-between gap-3">
+              <div class="w-10 h-10 rounded bg-surface-elevated flex items-center justify-center text-on-surface-muted shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">grid_view</span>
+              </div>
+              <span class="font-mono text-mono-sm text-on-surface-muted bg-surface-elevated border border-outline px-2.5 py-1 rounded-sm">Roadmap</span>
+            </header>
+            <div class="flex flex-col gap-2">
+              <h3 class="font-title text-title-lg text-on-surface">More Creator Platforms</h3>
+              <p class="font-body text-body-md text-on-surface-muted text-pretty">Architected to expand into short-form video, audio, and writing workflows.</p>
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                <span class="font-label text-label-sm text-on-surface-muted bg-surface-elevated border border-outline px-2 py-0.5 rounded-sm">TikTok</span>
+                <span class="font-label text-label-sm text-on-surface-muted bg-surface-elevated border border-outline px-2 py-0.5 rounded-sm">Instagram</span>
+                <span class="font-label text-label-sm text-on-surface-muted bg-surface-elevated border border-outline px-2 py-0.5 rounded-sm">Podcasts</span>
+              </div>
+            </div>
+          </div>
+          <footer class="pt-3.5 border-t border-outline">
+            <a href="../all-tools-desktop/AllToolsDesktop.html" class="inline-flex items-center gap-1.5 font-label text-label-lg text-on-surface-muted hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded">
+              <span>Explore Directory</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </a>
+          </footer>
+        </article>
+      </div>
+    </section>
+
+    <!-- Non-Intrusive Reserved Ad Slot -->
+    <section aria-label="Sponsored placement" class="max-w-[1200px] mx-auto px-4 sm:px-page-x-desktop pb-10">
+      <div class="bg-surface-secondary border border-outline rounded-md px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="font-mono text-mono-sm text-on-surface-muted border border-outline px-2 py-0.5 rounded-sm shrink-0">Sponsor</span>
+          <p class="font-body text-body-md text-on-surface-muted">Reserved non-intrusive creator partner placement (728x90 / Responsive).</p>
+        </div>
+        <span class="font-label text-label-sm text-on-surface-muted shrink-0">Ad Slot</span>
+      </div>
+    </section>
+
+    <!-- How VidForge Works -->
+    <section class="bg-surface-secondary border-y border-outline py-12">
+      <div class="max-w-[1200px] mx-auto px-4 sm:px-page-x-desktop">
+        <div class="flex flex-col gap-1 mb-8">
+          <span class="font-mono text-mono-sm text-secondary-hover uppercase tracking-wider">02 / Workflow</span>
+          <h2 class="font-headline text-headline-md text-on-surface">How VidForge works</h2>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="bg-surface-elevated border border-outline rounded-md p-6 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <div class="w-9 h-9 rounded bg-secondary-tint text-secondary-hover flex items-center justify-center font-mono text-mono-md">01</div>
+              <span class="font-mono text-mono-sm text-on-surface-muted">Select</span>
+            </div>
+            <h3 class="font-title text-title-lg text-on-surface">Choose a tool</h3>
+            <p class="font-body text-body-md text-on-surface-muted text-pretty">Pick the transcript, thumbnail, tag, or title utility you need from the directory.</p>
+          </div>
+          <div class="bg-surface-elevated border border-outline rounded-md p-6 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <div class="w-9 h-9 rounded bg-primary-tint text-primary flex items-center justify-center font-mono text-mono-md">02</div>
+              <span class="font-mono text-mono-sm text-on-surface-muted">Input</span>
+            </div>
+            <h3 class="font-title text-title-lg text-on-surface">Enter your content or video link</h3>
+            <p class="font-body text-body-md text-on-surface-muted text-pretty">Paste a public YouTube URL or describe your video topic and target audience.</p>
+          </div>
+          <div class="bg-surface-elevated border border-outline rounded-md p-6 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <div class="w-9 h-9 rounded bg-success-tint text-success flex items-center justify-center font-mono text-mono-md">03</div>
+              <span class="font-mono text-mono-sm text-on-surface-muted">Export</span>
+            </div>
+            <h3 class="font-title text-title-lg text-on-surface">Get your result</h3>
+            <p class="font-body text-body-md text-on-surface-muted text-pretty">Copy, edit, or download clean formats like TXT, SRT, VTT, or HD thumbnails.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Why Creators Use VidForge -->
+    <section class="max-w-[1200px] mx-auto px-4 sm:px-page-x-desktop py-12">
+      <div class="flex flex-col gap-1 mb-8">
+        <span class="font-mono text-mono-sm text-secondary-hover uppercase tracking-wider">03 / Built for Creators</span>
+        <h2 class="font-headline text-headline-md text-on-surface">Why creators use VidForge</h2>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div class="bg-surface-secondary border border-outline rounded-md p-5 flex items-start gap-3.5">
+          <span class="w-9 h-9 rounded bg-success-tint text-success flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">check_circle</span>
+          </span>
+          <div class="flex flex-col gap-1">
+            <h3 class="font-title text-title-md text-on-surface">Free core tools</h3>
+            <p class="font-body text-body-md text-on-surface-muted text-pretty">Essential YouTube utilities available without paywalls.</p>
+          </div>
+        </div>
+        <div class="bg-surface-secondary border border-outline rounded-md p-5 flex items-start gap-3.5">
+          <span class="w-9 h-9 rounded bg-secondary-tint text-secondary-hover flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bolt</span>
+          </span>
+          <div class="flex flex-col gap-1">
+            <h3 class="font-title text-title-md text-on-surface">Fast results</h3>
+            <p class="font-body text-body-md text-on-surface-muted text-pretty">Lightweight pages built to load quickly on any connection.</p>
+          </div>
+        </div>
+        <div class="bg-surface-secondary border border-outline rounded-md p-5 flex items-start gap-3.5">
+          <span class="w-9 h-9 rounded bg-primary-tint text-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">no_accounts</span>
+          </span>
+          <div class="flex flex-col gap-1">
+            <h3 class="font-title text-title-md text-on-surface">No mandatory account</h3>
+            <p class="font-body text-body-md text-on-surface-muted text-pretty">Start using any tool immediately without signing up.</p>
+          </div>
+        </div>
+        <div class="bg-surface-secondary border border-outline rounded-md p-5 flex items-start gap-3.5">
+          <span class="w-9 h-9 rounded bg-secondary-tint text-secondary-hover flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">smartphone</span>
+          </span>
+          <div class="flex flex-col gap-1">
+            <h3 class="font-title text-title-md text-on-surface">Mobile-friendly experience</h3>
+            <p class="font-body text-body-md text-on-surface-muted text-pretty">Designed for comfortable one-handed use on phones.</p>
+          </div>
+        </div>
+        <div class="bg-surface-secondary border border-outline rounded-md p-5 flex items-start gap-3.5">
+          <span class="w-9 h-9 rounded bg-success-tint text-success flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">tune</span>
+          </span>
+          <div class="flex flex-col gap-1">
+            <h3 class="font-title text-title-md text-on-surface">Simple interface</h3>
+            <p class="font-body text-body-md text-on-surface-muted text-pretty">Focused layouts with zero distracting popups or fake buttons.</p>
+          </div>
+        </div>
+        <div class="bg-surface-secondary border border-outline rounded-md p-5 flex items-start gap-3.5">
+          <span class="w-9 h-9 rounded bg-primary-tint text-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">workflow</span>
+          </span>
+          <div class="flex flex-col gap-1">
+            <h3 class="font-title text-title-md text-on-surface">Useful creator workflows</h3>
+            <p class="font-body text-body-md text-on-surface-muted text-pretty">Move smoothly from transcript extraction to summaries and titles.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Homepage FAQs -->
+    <section class="max-w-[1200px] mx-auto px-4 sm:px-page-x-desktop pb-12">
+      <div class="bg-surface-secondary border border-outline rounded-md p-6 sm:p-8">
+        <div class="flex flex-col gap-1 mb-6">
+          <span class="font-mono text-mono-sm text-secondary-hover uppercase tracking-wider">04 / FAQ</span>
+          <h2 class="font-headline text-headline-md text-on-surface">Frequently asked questions</h2>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="flex flex-col gap-1.5">
+            <h3 class="font-title text-title-md text-on-surface">Do I need an account to use VidForge?</h3>
+            <p class="font-body text-body-md text-on-surface-muted text-pretty">No. All five core YouTube tools work without registration. Recently used tools and favourites are stored locally in your browser.</p>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <h3 class="font-title text-title-md text-on-surface">Is VidForge affiliated with YouTube?</h3>
+            <p class="font-body text-body-md text-on-surface-muted text-pretty">No. VidForge is an independent third-party creator platform built to help digital creators streamline their workflow.</p>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <h3 class="font-title text-title-md text-on-surface">Why do some videos not return a transcript?</h3>
+            <p class="font-body text-body-md text-on-surface-muted text-pretty">Transcripts can only be extracted when a public video has captions enabled or auto-generated by the uploader.</p>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <h3 class="font-title text-title-md text-on-surface">Will more platforms be supported?</h3>
+            <p class="font-body text-body-md text-on-surface-muted text-pretty">Yes. VidForge is architected to expand into TikTok, Instagram, podcasting, and broader AI writing utilities.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-surface-secondary border-t border-outline">
+    <div class="max-w-[1200px] mx-auto px-page-x-desktop py-10 flex flex-col gap-8">
+      <div class="flex flex-col md:flex-row justify-between gap-6">
+        <div class="flex flex-col gap-2 max-w-sm">
+          <div class="flex items-center gap-2.5">
+            <svg width="24" height="24" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M5 7L12.5 25H16.5L11 7H5Z" fill="#FFFFFF"></path>
+              <path d="M15.5 7L27 16L15.5 25L18.5 16L15.5 7Z" fill="#FF4545"></path>
+            </svg>
+            <span class="font-headline text-title-md text-on-surface">VIDFORGE</span>
+          </div>
+          <p class="font-body text-body-md text-on-surface-muted">Create Smarter. Grow Faster. Independent creator productivity tools.</p>
+        </div>
+        <nav aria-label="Footer navigation" class="flex flex-wrap gap-x-6 gap-y-3 items-center">
+          <a href="../about-page/AboutPage.html" class="font-label text-label-md text-on-surface-muted hover:text-on-surface">About VidForge</a>
+          <a href="../about-page/AboutPage.html#contact" class="font-label text-label-md text-on-surface-muted hover:text-on-surface">Contact</a>
+          <a href="../privacy-legal-page/PrivacyLegalPage.html" class="font-label text-label-md text-on-surface-muted hover:text-on-surface">Privacy Policy</a>
+          <a href="../privacy-legal-page/PrivacyLegalPage.html#terms" class="font-label text-label-md text-on-surface-muted hover:text-on-surface">Terms of Service</a>
+          <a href="../privacy-legal-page/PrivacyLegalPage.html#affiliate" class="font-label text-label-md text-on-surface-muted hover:text-on-surface">Affiliate Disclosure</a>
+          <a href="../help-faq-page/HelpFaqPage.html" class="font-label text-label-md text-on-surface-muted hover:text-on-surface">Help Centre</a>
+          <a href="../all-tools-desktop/AllToolsDesktop.html" class="font-label text-label-md text-on-surface-muted hover:text-on-surface">Sitemap</a>
+        </nav>
+      </div>
+      <div class="pt-6 border-t border-outline flex flex-col sm:flex-row justify-between gap-2 text-on-surface-muted font-label text-label-sm">
+        <span>© 2026 VidForge. All rights reserved.</span>
+        <span>Independent third-party platform. Not affiliated with YouTube or Google LLC.</span>
+      </div>
+    </div>
+  </footer>
+
+
+
+</body></html>

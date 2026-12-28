@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Local secrets & environment files (never commit)
+.env
+.env.local
+.env.*.local
+
+# Temporary scripts & OS/editor noise
+.tmp-*
+.DS_Store
+*.log

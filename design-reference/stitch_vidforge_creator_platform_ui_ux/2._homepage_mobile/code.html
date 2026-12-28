@@ -1,0 +1,287 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VidForge — Mobile Home</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FF4545',
+        'on-primary': '#0B0D12',
+        'primary-hover': '#FF5450',
+        'primary-tint': '#410004',
+        'secondary': '#2878FF',
+        'on-secondary': '#0B0D12',
+        'secondary-hover': '#568DFF',
+        'secondary-tint': '#001945',
+        'surface': '#0B0D12',
+        'on-surface': '#FFFFFF',
+        'surface-secondary': '#171A22',
+        'on-surface-secondary': '#FFFFFF',
+        'surface-elevated': '#1C202A',
+        'on-surface-elevated': '#FFFFFF',
+        'surface-subtle': '#222734',
+        'on-surface-muted': '#A1A7B3',
+        'outline': '#292E39',
+        'outline-strong': '#3A4150',
+        'success': '#25C685',
+        'on-success': '#0B0D12',
+        'success-tint': '#0D2B20',
+        'warning': '#FFB547',
+        'on-warning': '#0B0D12',
+        'warning-tint': '#2E210C',
+        'error': '#FF5449',
+        'on-error': '#0B0D12',
+        'error-tint': '#3B1210',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section-sm': '40px',
+        'section-md': '56px',
+        'page-x-mobile': '16px',
+        'page-x-desktop': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Mobile Header -->
+  <header class="bg-surface-secondary border-b border-outline sticky top-0 z-40">
+    <div class="px-page-x-mobile h-14 flex items-center justify-between gap-3">
+      <a href="HomepageMobile.html" class="flex items-center gap-2 shrink-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+        <svg width="24" height="24" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M5 7L12.5 25H16.5L11 7H5Z" fill="#FFFFFF"></path>
+          <path d="M15.5 7L27 16L15.5 25L18.5 16L15.5 7Z" fill="#FF4545"></path>
+        </svg>
+        <span class="font-headline text-title-md text-on-surface tracking-tight">VID<span class="text-primary">FORGE</span></span>
+      </a>
+      <div class="flex items-center gap-2">
+        <a href="../search-results-state/SearchResultsState.html" aria-label="Search tools" class="inline-flex items-center justify-center w-11 h-11 rounded bg-surface-elevated border border-outline text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">search</span>
+        </a>
+        <a href="../mobile-nav-state/MobileNavState.html" aria-label="Open menu" class="inline-flex items-center justify-center w-11 h-11 rounded bg-surface-elevated border border-outline text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 flex flex-col gap-8 px-page-x-mobile py-6">
+    <!-- Compact Mobile Hero -->
+    <section class="flex flex-col gap-4 pb-6 border-b border-outline">
+      <div class="inline-flex items-center gap-2 bg-surface-elevated border border-outline px-2.5 py-1 rounded-full w-fit">
+        <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+        <span class="font-label text-label-sm text-on-surface">Free Creator Tools · No Sign-Up</span>
+      </div>
+      <h1 data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile text-on-surface text-balance">
+        Everything You Need to Create Better YouTube Content.
+      </h1>
+      <p class="font-body text-body-md text-on-surface-muted text-pretty">
+        Extract transcripts, download HD thumbnails, generate tags, and write stronger titles in seconds.
+      </p>
+      <div class="relative flex items-center">
+        <span class="material-symbols-outlined text-[20px] text-on-surface-muted absolute left-3.5 pointer-events-none" aria-hidden="true">search</span>
+        <input type="search" aria-label="Search for a creator tool" placeholder="Search for a creator tool..." class="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded bg-surface-secondary border border-outline text-on-surface placeholder-on-surface-muted font-body text-body-md focus:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <a href="#tools" class="inline-flex items-center justify-center min-h-[44px] px-3 py-2.5 rounded bg-primary text-on-primary font-label text-label-md text-center whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+          Explore Free Tools
+        </a>
+        <a href="../all-tools-mobile/AllToolsMobile.html" class="inline-flex items-center justify-center min-h-[44px] px-3 py-2.5 rounded bg-surface-elevated border border-outline text-on-surface font-label text-label-md text-center whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+          All Categories
+        </a>
+      </div>
+    </section>
+
+    <!-- Popular Tools List -->
+    <section id="tools" class="flex flex-col gap-4">
+      <div class="flex items-end justify-between gap-3">
+        <div class="flex flex-col gap-0.5">
+          <span class="font-mono text-mono-sm text-secondary-hover uppercase tracking-wider">YouTube Suite</span>
+          <h2 class="font-headline text-headline-sm text-on-surface">5 Free Creator Tools</h2>
+        </div>
+        <a href="../all-tools-mobile/AllToolsMobile.html" class="font-label text-label-md text-secondary-hover hover:text-on-surface py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded">All Tools →</a>
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <a href="../transcript-generator-mobile/TranscriptGeneratorMobile.html" class="bg-surface-elevated border border-outline rounded-md p-4 flex items-start gap-3.5 hover:border-outline-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+          <div class="w-10 h-10 rounded bg-primary-tint flex items-center justify-center text-primary shrink-0 mt-0.5">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">subtitles</span>
+          </div>
+          <div class="flex-1 min-w-0 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-title text-title-md text-on-surface">Transcript Generator</h3>
+              <span class="font-mono text-mono-sm text-on-surface-muted bg-surface-secondary border border-outline px-2 py-0.5 rounded-sm shrink-0">TXT · SRT</span>
+            </div>
+            <p class="font-body text-body-md text-on-surface-muted">Extract captions with timestamps and export cleanly.</p>
+          </div>
+        </a>
+
+        <a href="../thumbnail-downloader-mobile/ThumbnailDownloaderMobile.html" class="bg-surface-elevated border border-outline rounded-md p-4 flex items-start gap-3.5 hover:border-outline-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+          <div class="w-10 h-10 rounded bg-primary-tint flex items-center justify-center text-primary shrink-0 mt-0.5">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">image</span>
+          </div>
+          <div class="flex-1 min-w-0 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-title text-title-md text-on-surface">Thumbnail Downloader</h3>
+              <span class="font-mono text-mono-sm text-on-surface-muted bg-surface-secondary border border-outline px-2 py-0.5 rounded-sm shrink-0">HD · 4K</span>
+            </div>
+            <p class="font-body text-body-md text-on-surface-muted">Preview and save full-resolution video thumbnails.</p>
+          </div>
+        </a>
+
+        <a href="../tags-generator-mobile/TagsGeneratorMobile.html" class="bg-surface-elevated border border-outline rounded-md p-4 flex items-start gap-3.5 hover:border-outline-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+          <div class="w-10 h-10 rounded bg-secondary-tint flex items-center justify-center text-secondary-hover shrink-0 mt-0.5">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">sell</span>
+          </div>
+          <div class="flex-1 min-w-0 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-title text-title-md text-on-surface">Tags Extractor &amp; Generator</h3>
+              <span class="font-mono text-mono-sm text-on-surface-muted bg-surface-secondary border border-outline px-2 py-0.5 rounded-sm shrink-0">2 Modes</span>
+            </div>
+            <p class="font-body text-body-md text-on-surface-muted">Inspect public video tags or generate topic-matched tags.</p>
+          </div>
+        </a>
+
+        <a href="../title-generator-mobile/TitleGeneratorMobile.html" class="bg-surface-elevated border border-outline rounded-md p-4 flex items-start gap-3.5 hover:border-outline-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+          <div class="w-10 h-10 rounded bg-secondary-tint flex items-center justify-center text-secondary-hover shrink-0 mt-0.5">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit_note</span>
+          </div>
+          <div class="flex-1 min-w-0 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-title text-title-md text-on-surface">Title &amp; Description Generator</h3>
+              <span class="font-mono text-mono-sm text-on-surface-muted bg-surface-secondary border border-outline px-2 py-0.5 rounded-sm shrink-0">SEO · CTA</span>
+            </div>
+            <p class="font-body text-body-md text-on-surface-muted">Draft clear title options, descriptions, and hashtags.</p>
+          </div>
+        </a>
+
+        <a href="../transcript-summarizer-mobile/TranscriptSummarizerMobile.html" class="bg-surface-elevated border border-outline rounded-md p-4 flex items-start gap-3.5 hover:border-outline-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+          <div class="w-10 h-10 rounded bg-secondary-tint flex items-center justify-center text-secondary-hover shrink-0 mt-0.5">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">summarize</span>
+          </div>
+          <div class="flex-1 min-w-0 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-title text-title-md text-on-surface">Transcript Summarizer</h3>
+              <span class="font-mono text-mono-sm text-on-surface-muted bg-surface-secondary border border-outline px-2 py-0.5 rounded-sm shrink-0">Chapters</span>
+            </div>
+            <p class="font-body text-body-md text-on-surface-muted">Turn long transcripts into key points and chapters.</p>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <!-- How It Works (Compact Mobile) -->
+    <section class="bg-surface-secondary border border-outline rounded-md p-4 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h2 class="font-headline text-title-lg text-on-surface">How VidForge works</h2>
+        <span class="font-mono text-mono-sm text-on-surface-muted">3 steps</span>
+      </div>
+      <div class="flex flex-col gap-2.5 font-body text-body-md text-on-surface-muted">
+        <div class="flex items-center gap-3">
+          <span class="w-6 h-6 rounded bg-secondary-tint text-secondary-hover flex items-center justify-center font-mono text-mono-sm shrink-0">1</span>
+          <span>Choose a free YouTube tool</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="w-6 h-6 rounded bg-primary-tint text-primary flex items-center justify-center font-mono text-mono-sm shrink-0">2</span>
+          <span>Paste your video link or topic</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="w-6 h-6 rounded bg-success-tint text-success flex items-center justify-center font-mono text-mono-sm shrink-0">3</span>
+          <span>Copy or download clean results</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Compact Trust Highlights -->
+    <section class="grid grid-cols-2 gap-3">
+      <div class="bg-surface-secondary border border-outline rounded-md p-3.5 flex flex-col gap-1">
+        <span class="material-symbols-outlined text-[20px] text-success" aria-hidden="true">check_circle</span>
+        <h3 class="font-title text-title-md text-on-surface">Free Core Tools</h3>
+        <p class="font-label text-label-sm text-on-surface-muted">No paywalls or sign-up.</p>
+      </div>
+      <div class="bg-surface-secondary border border-outline rounded-md p-3.5 flex flex-col gap-1">
+        <span class="material-symbols-outlined text-[20px] text-secondary-hover" aria-hidden="true">bolt</span>
+        <h3 class="font-title text-title-md text-on-surface">Fast &amp; Focused</h3>
+        <p class="font-label text-label-sm text-on-surface-muted">Zero popups or clutter.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Footer -->
+  <footer class="bg-surface-secondary border-t border-outline px-page-x-mobile py-6 flex flex-col gap-4">
+    <div class="flex flex-wrap gap-x-4 gap-y-2 font-label text-label-sm text-on-surface-muted">
+      <a href="../about-page/AboutPage.html" class="hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded-sm">About</a>
+      <a href="../help-faq-page/HelpFaqPage.html" class="hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded-sm">Help</a>
+      <a href="../privacy-legal-page/PrivacyLegalPage.html" class="hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded-sm">Privacy</a>
+      <a href="../privacy-legal-page/PrivacyLegalPage.html#terms" class="hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded-sm">Terms</a>
+      <a href="../privacy-legal-page/PrivacyLegalPage.html#affiliate" class="hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded-sm">Affiliate</a>
+    </div>
+    <p class="font-label text-label-sm text-on-surface-muted">Independent third-party platform. Not affiliated with YouTube.</p>
+  </footer>
+
+
+
+</body></html>

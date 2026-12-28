@@ -1,0 +1,239 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VidForge — Logo &amp; Brand Mark System</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FF4545',
+        'on-primary': '#0B0D12',
+        'primary-hover': '#FF5450',
+        'primary-tint': '#410004',
+        'secondary': '#2878FF',
+        'on-secondary': '#0B0D12',
+        'secondary-hover': '#568DFF',
+        'secondary-tint': '#001945',
+        'surface': '#0B0D12',
+        'on-surface': '#FFFFFF',
+        'surface-secondary': '#171A22',
+        'on-surface-secondary': '#FFFFFF',
+        'surface-elevated': '#1C202A',
+        'on-surface-elevated': '#FFFFFF',
+        'surface-subtle': '#222734',
+        'on-surface-muted': '#A1A7B3',
+        'outline': '#292E39',
+        'outline-strong': '#3A4150',
+        'success': '#25C685',
+        'on-success': '#0B0D12',
+        'success-tint': '#0D2B20',
+        'warning': '#FFB547',
+        'on-warning': '#0B0D12',
+        'warning-tint': '#2E210C',
+        'error': '#FF5449',
+        'on-error': '#0B0D12',
+        'error-tint': '#3B1210',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section-sm': '40px',
+        'section-md': '56px',
+        'page-x-mobile': '16px',
+        'page-x-desktop': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+</head>
+<body class="bg-surface text-on-surface font-body p-8">
+  <div class="max-w-4xl mx-auto flex flex-col gap-8">
+    <header class="flex flex-col gap-2 border-b border-outline pb-6">
+      <div class="flex items-center justify-between gap-4">
+        <h1 class="font-headline text-headline-lg text-on-surface">VidForge Brand Mark &amp; Logo Variations</h1>
+        <span class="font-mono text-mono-sm text-secondary-hover bg-secondary-tint px-3 py-1 rounded-full">SVG Vector System</span>
+      </div>
+      <p class="font-body text-body-md text-on-surface-muted max-w-prose">
+        A stylised V integrated with a forward play blade—distinct from YouTube&#39;s rounded rectangle, legible at 16px favicons, and adaptable across dark, light, and monochrome surfaces.
+      </p>
+    </header>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- 1. Primary Horizontal Logo (Dark & Light) -->
+      <section class="bg-surface-elevated border border-outline rounded-md p-6 flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-md text-on-surface">1. Primary Horizontal Logo</h2>
+          <span class="font-label text-label-sm text-on-surface-muted">Header &amp; Footer</span>
+        </div>
+        <div class="bg-surface border border-outline rounded p-6 flex items-center justify-center">
+          <div class="flex items-center gap-3">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M5 7L12.5 25H16.5L11 7H5Z" fill="#FFFFFF"></path>
+              <path d="M15.5 7L27 16L15.5 25L18.5 16L15.5 7Z" fill="#FF4545"></path>
+            </svg>
+            <span class="font-headline text-headline-sm text-on-surface tracking-tight">VID<span class="text-primary">FORGE</span></span>
+          </div>
+        </div>
+        <div class="bg-on-surface border border-outline rounded p-6 flex items-center justify-center">
+          <div class="flex items-center gap-3">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M5 7L12.5 25H16.5L11 7H5Z" fill="#0B0D12"></path>
+              <path d="M15.5 7L27 16L15.5 25L18.5 16L15.5 7Z" fill="#FF4545"></path>
+            </svg>
+            <span class="font-headline text-headline-sm text-surface tracking-tight">VID<span class="text-primary">FORGE</span></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Compact Icon-Only Logo -->
+      <section class="bg-surface-elevated border border-outline rounded-md p-6 flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-md text-on-surface">2. Compact Icon-Only Mark</h2>
+          <span class="font-label text-label-sm text-on-surface-muted">Mobile &amp; Badges</span>
+        </div>
+        <div class="bg-surface border border-outline rounded p-6 flex items-center justify-center gap-8">
+          <div class="flex flex-col items-center gap-2">
+            <svg width="48" height="48" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M5 7L12.5 25H16.5L11 7H5Z" fill="#FFFFFF"></path>
+              <path d="M15.5 7L27 16L15.5 25L18.5 16L15.5 7Z" fill="#FF4545"></path>
+            </svg>
+            <span class="font-mono text-mono-sm text-on-surface-muted">48px</span>
+          </div>
+          <div class="flex flex-col items-center gap-2">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M5 7L12.5 25H16.5L11 7H5Z" fill="#FFFFFF"></path>
+              <path d="M15.5 7L27 16L15.5 25L18.5 16L15.5 7Z" fill="#FF4545"></path>
+            </svg>
+            <span class="font-mono text-mono-sm text-on-surface-muted">32px</span>
+          </div>
+          <div class="flex flex-col items-center gap-2">
+            <svg width="16" height="16" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M5 7L12.5 25H16.5L11 7H5Z" fill="#FFFFFF"></path>
+              <path d="M15.5 7L27 16L15.5 25L18.5 16L15.5 7Z" fill="#FF4545"></path>
+            </svg>
+            <span class="font-mono text-mono-sm text-on-surface-muted">16px</span>
+          </div>
+        </div>
+        <div class="bg-surface-secondary border border-outline rounded p-4 flex items-center justify-between">
+          <span class="font-label text-label-sm text-on-surface-muted">Browser Tab Simulation</span>
+          <div class="flex items-center gap-2 bg-surface px-3 py-1.5 rounded-sm border border-outline">
+            <svg width="16" height="16" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M5 7L12.5 25H16.5L11 7H5Z" fill="#FFFFFF"></path>
+              <path d="M15.5 7L27 16L15.5 25L18.5 16L15.5 7Z" fill="#FF4545"></path>
+            </svg>
+            <span class="font-label text-label-sm text-on-surface">VidForge — YouTube Tools</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Square Favicon / PWA App Icon -->
+      <section class="bg-surface-elevated border border-outline rounded-md p-6 flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-md text-on-surface">3. Square Favicon &amp; PWA App Icon</h2>
+          <span class="font-label text-label-sm text-on-surface-muted">Android / iOS Home</span>
+        </div>
+        <div class="bg-surface border border-outline rounded p-6 flex items-center justify-center gap-8">
+          <div class="w-20 h-20 rounded-lg bg-surface-secondary border border-outline-strong flex items-center justify-center">
+            <svg width="48" height="48" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M5 7L12.5 25H16.5L11 7H5Z" fill="#FFFFFF"></path>
+              <path d="M15.5 7L27 16L15.5 25L18.5 16L15.5 7Z" fill="#FF4545"></path>
+            </svg>
+          </div>
+          <div class="w-12 h-12 rounded-md bg-surface-secondary border border-outline-strong flex items-center justify-center">
+            <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M5 7L12.5 25H16.5L11 7H5Z" fill="#FFFFFF"></path>
+              <path d="M15.5 7L27 16L15.5 25L18.5 16L15.5 7Z" fill="#FF4545"></path>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Monochrome Variation -->
+      <section class="bg-surface-elevated border border-outline rounded-md p-6 flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-md text-on-surface">4. Monochrome Variations</h2>
+          <span class="font-label text-label-sm text-on-surface-muted">Print &amp; Watermark</span>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="bg-surface border border-outline rounded p-6 flex items-center justify-center">
+            <div class="flex items-center gap-2.5 text-on-surface">
+              <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M5 7L12.5 25H16.5L11 7H5Z" fill="currentColor"></path>
+                <path d="M15.5 7L27 16L15.5 25L18.5 16L15.5 7Z" fill="currentColor" fill-opacity="0.7"></path>
+              </svg>
+              <span class="font-headline text-title-lg tracking-tight">VIDFORGE</span>
+            </div>
+          </div>
+          <div class="bg-on-surface border border-outline rounded p-6 flex items-center justify-center">
+            <div class="flex items-center gap-2.5 text-surface">
+              <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M5 7L12.5 25H16.5L11 7H5Z" fill="currentColor"></path>
+                <path d="M15.5 7L27 16L15.5 25L18.5 16L15.5 7Z" fill="currentColor" fill-opacity="0.65"></path>
+              </svg>
+              <span class="font-headline text-title-lg tracking-tight">VIDFORGE</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+
+</body></html>

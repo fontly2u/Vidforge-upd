@@ -1,0 +1,6 @@
+{
+  "name": "VidForge — YouTube Creator Tools",
+  "description": "Dark-mode-first creator productivity platform to extract timestamped transcripts, download HD thumbnails, generate tags, craft SEO titles, and summarize video content without friction.",
+  "permissions": [],
+  "capabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

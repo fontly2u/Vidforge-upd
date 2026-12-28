@@ -1,0 +1,161 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mobile Navigation — VidForge</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FF4545',
+        'on-primary': '#0B0D12',
+        'primary-hover': '#FF5450',
+        'primary-tint': '#410004',
+        'secondary': '#2878FF',
+        'on-secondary': '#0B0D12',
+        'secondary-hover': '#568DFF',
+        'secondary-tint': '#001945',
+        'surface': '#0B0D12',
+        'on-surface': '#FFFFFF',
+        'surface-secondary': '#171A22',
+        'on-surface-secondary': '#FFFFFF',
+        'surface-elevated': '#1C202A',
+        'on-surface-elevated': '#FFFFFF',
+        'surface-subtle': '#222734',
+        'on-surface-muted': '#A1A7B3',
+        'outline': '#292E39',
+        'outline-strong': '#3A4150',
+        'success': '#25C685',
+        'on-success': '#0B0D12',
+        'success-tint': '#0D2B20',
+        'warning': '#FFB547',
+        'on-warning': '#0B0D12',
+        'warning-tint': '#2E210C',
+        'error': '#FF5449',
+        'on-error': '#0B0D12',
+        'error-tint': '#3B1210',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section-sm': '40px',
+        'section-md': '56px',
+        'page-x-mobile': '16px',
+        'page-x-desktop': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-surface-secondary text-on-surface font-body min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Drawer Header -->
+  <header class="border-b border-outline px-page-x-mobile h-14 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <svg width="24" height="24" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M5 7L12.5 25H16.5L11 7H5Z" fill="#FFFFFF"></path>
+        <path d="M15.5 7L27 16L15.5 25L18.5 16L15.5 7Z" fill="#FF4545"></path>
+      </svg>
+      <span class="font-headline text-title-md text-on-surface tracking-tight">VID<span class="text-primary">FORGE</span></span>
+    </div>
+    <a href="../home-mobile/HomepageMobile.html" aria-label="Close menu" class="inline-flex items-center justify-center w-11 h-11 rounded bg-surface-elevated border border-outline text-on-surface">
+      <span class="material-symbols-outlined text-[20px]">close</span>
+    </a>
+  </header>
+
+  <!-- Navigation Links -->
+  <nav aria-label="Mobile navigation" class="flex-1 px-page-x-mobile py-6 flex flex-col gap-6">
+    <div class="flex flex-col gap-2">
+      <a href="../home-mobile/HomepageMobile.html" class="min-h-[44px] px-4 rounded bg-surface-elevated border border-outline font-label text-label-lg text-on-surface flex items-center justify-between">
+        <span>Home</span>
+        <span class="material-symbols-outlined text-[18px] text-secondary-hover">home</span>
+      </a>
+      <a href="../all-tools-mobile/AllToolsMobile.html" class="min-h-[44px] px-4 rounded hover:bg-surface-elevated font-label text-label-lg text-on-surface-muted flex items-center justify-between">
+        <span>All Tools</span>
+        <span class="material-symbols-outlined text-[18px]">apps</span>
+      </a>
+      <a href="../about-page/AboutPage.html" class="min-h-[44px] px-4 rounded hover:bg-surface-elevated font-label text-label-lg text-on-surface-muted flex items-center justify-between">
+        <span>About VidForge</span>
+        <span class="material-symbols-outlined text-[18px]">info</span>
+      </a>
+      <a href="../help-faq-page/HelpFaqPage.html" class="min-h-[44px] px-4 rounded hover:bg-surface-elevated font-label text-label-lg text-on-surface-muted flex items-center justify-between">
+        <span>Help &amp; FAQ</span>
+        <span class="material-symbols-outlined text-[18px]">help</span>
+      </a>
+    </div>
+
+    <div class="border-t border-outline pt-5 flex flex-col gap-3">
+      <span class="font-label text-label-sm text-on-surface-muted uppercase tracking-wider">YouTube Tools</span>
+      <a href="../transcript-generator-mobile/TranscriptGeneratorMobile.html" class="py-2 font-body text-body-lg text-on-surface">Transcript Generator</a>
+      <a href="../thumbnail-downloader-mobile/ThumbnailDownloaderMobile.html" class="py-2 font-body text-body-lg text-on-surface">Thumbnail Downloader</a>
+      <a href="../tags-generator-mobile/TagsGeneratorMobile.html" class="py-2 font-body text-body-lg text-on-surface">Tags Extractor &amp; Generator</a>
+      <a href="../title-generator-mobile/TitleGeneratorMobile.html" class="py-2 font-body text-body-lg text-on-surface">Title &amp; Description Generator</a>
+      <a href="../transcript-summarizer-mobile/TranscriptSummarizerMobile.html" class="py-2 font-body text-body-lg text-on-surface">Transcript Summarizer</a>
+    </div>
+  </nav>
+
+  <footer class="border-t border-outline px-page-x-mobile py-4 font-label text-label-sm text-on-surface-muted">
+    <span>Create Smarter. Grow Faster.</span>
+  </footer>
+
+
+
+</body></html>

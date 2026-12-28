@@ -1,0 +1,216 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube Thumbnail Downloader — VidForge</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FF4545',
+        'on-primary': '#0B0D12',
+        'primary-hover': '#FF5450',
+        'primary-tint': '#410004',
+        'secondary': '#2878FF',
+        'on-secondary': '#0B0D12',
+        'secondary-hover': '#568DFF',
+        'secondary-tint': '#001945',
+        'surface': '#0B0D12',
+        'on-surface': '#FFFFFF',
+        'surface-secondary': '#171A22',
+        'on-surface-secondary': '#FFFFFF',
+        'surface-elevated': '#1C202A',
+        'on-surface-elevated': '#FFFFFF',
+        'surface-subtle': '#222734',
+        'on-surface-muted': '#A1A7B3',
+        'outline': '#292E39',
+        'outline-strong': '#3A4150',
+        'success': '#25C685',
+        'on-success': '#0B0D12',
+        'success-tint': '#0D2B20',
+        'warning': '#FFB547',
+        'on-warning': '#0B0D12',
+        'warning-tint': '#2E210C',
+        'error': '#FF5449',
+        'on-error': '#0B0D12',
+        'error-tint': '#3B1210',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section-sm': '40px',
+        'section-md': '56px',
+        'page-x-mobile': '16px',
+        'page-x-desktop': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Shared Desktop Header -->
+  <header class="bg-surface-secondary border-b border-outline sticky top-0 z-40">
+    <div class="max-w-[1200px] mx-auto px-page-x-desktop h-16 flex items-center justify-between gap-6">
+      <div class="flex items-center gap-8">
+        <a href="../home-desktop/HomepageDesktop.html" class="flex items-center gap-2.5 shrink-0">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M5 7L12.5 25H16.5L11 7H5Z" fill="#FFFFFF"></path>
+            <path d="M15.5 7L27 16L15.5 25L18.5 16L15.5 7Z" fill="#FF4545"></path>
+          </svg>
+          <span class="font-headline text-title-lg text-on-surface tracking-tight">VID<span class="text-primary">FORGE</span></span>
+        </a>
+        <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-6">
+          <a href="../home-desktop/HomepageDesktop.html" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface py-5 whitespace-nowrap">Home</a>
+          <a href="../all-tools-desktop/AllToolsDesktop.html" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface py-5 whitespace-nowrap">All Tools</a>
+          <a href="#" aria-current="page" class="font-label text-label-lg text-on-surface border-b-2 border-secondary py-5 whitespace-nowrap">YouTube Tools</a>
+          <a href="../about-page/AboutPage.html" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface py-5 whitespace-nowrap">About</a>
+          <a href="../help-faq-page/HelpFaqPage.html" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface py-5 whitespace-nowrap">Help</a>
+        </nav>
+      </div>
+      <div class="relative hidden md:flex items-center w-64 shrink-0">
+        <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-3 pointer-events-none">search</span>
+        <input type="search" aria-label="Search tools" placeholder="Search tools..." class="w-full h-10 pl-9 pr-3 rounded bg-surface border border-outline text-on-surface placeholder-on-surface-muted font-body text-body-md">
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-[1200px] w-full mx-auto px-page-x-desktop py-8 flex flex-col gap-8">
+    <nav aria-label="Breadcrumb" class="flex items-center gap-2 font-label text-label-md text-on-surface-muted">
+      <a href="../home-desktop/HomepageDesktop.html" class="hover:text-on-surface">Home</a>
+      <span>/</span>
+      <a href="../all-tools-desktop/AllToolsDesktop.html" class="hover:text-on-surface">YouTube Tools</a>
+      <span>/</span>
+      <span class="text-on-surface">Thumbnail Downloader</span>
+    </nav>
+
+    <section class="flex flex-col gap-2 max-w-2xl">
+      <h1 class="font-headline text-headline-lg text-on-surface">YouTube Thumbnail Downloader</h1>
+      <p class="font-body text-body-lg text-on-surface-muted">Inspect and download high-resolution video thumbnails in all available sizes.</p>
+    </section>
+
+    <!-- Main Input -->
+    <section class="bg-surface-secondary border border-outline rounded-md p-6">
+      <label class="flex flex-col gap-2">
+        <span class="font-label text-label-md text-on-surface">YouTube Video URL</span>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input type="url" value="https://www.youtube.com/watch?v=creator_studio_grade" class="flex-1 min-h-[44px] px-4 py-2.5 rounded bg-surface border border-outline text-on-surface font-body text-body-md focus:border-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+          <button type="button" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg whitespace-nowrap hover:bg-primary-hover">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">image</span>
+            <span>Fetch Thumbnail</span>
+          </button>
+        </div>
+      </label>
+    </section>
+
+    <!-- Results: Large Preview + Resolution Options -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <div class="lg:col-span-2 bg-surface-elevated border border-outline rounded-md p-5 flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-lg text-on-surface">Thumbnail Preview</h2>
+          <span class="font-mono text-mono-sm text-secondary-hover bg-secondary-tint px-3 py-1 rounded-full tabular-nums">1280 × 720 px (MaxRes)</span>
+        </div>
+        <img src="images/image_1.png" alt="YouTube video thumbnail preview showing a creator desk setup" class="w-full aspect-video object-cover rounded border border-outline">
+      </div>
+
+      <div class="bg-surface-elevated border border-outline rounded-md p-5 flex flex-col gap-4">
+        <h2 class="font-title text-title-lg text-on-surface">Available Resolutions</h2>
+        <div class="flex flex-col gap-3">
+          <div class="bg-surface border border-outline rounded p-3.5 flex items-center justify-between gap-2">
+            <div>
+              <p class="font-title text-title-md text-on-surface">HD MaxRes</p>
+              <p class="font-mono text-mono-sm text-on-surface-muted tabular-nums">1280 × 720</p>
+            </div>
+            <button type="button" class="px-3.5 py-2 rounded bg-primary text-on-primary font-label text-label-md whitespace-nowrap">Download</button>
+          </div>
+          <div class="bg-surface border border-outline rounded p-3.5 flex items-center justify-between gap-2">
+            <div>
+              <p class="font-title text-title-md text-on-surface">Standard (SD)</p>
+              <p class="font-mono text-mono-sm text-on-surface-muted tabular-nums">640 × 480</p>
+            </div>
+            <button type="button" class="px-3.5 py-2 rounded bg-surface-elevated border border-outline text-on-surface font-label text-label-md whitespace-nowrap">Download</button>
+          </div>
+          <div class="bg-surface border border-outline rounded p-3.5 flex items-center justify-between gap-2">
+            <div>
+              <p class="font-title text-title-md text-on-surface">High Quality (HQ)</p>
+              <p class="font-mono text-mono-sm text-on-surface-muted tabular-nums">480 × 360</p>
+            </div>
+            <button type="button" class="px-3.5 py-2 rounded bg-surface-elevated border border-outline text-on-surface font-label text-label-md whitespace-nowrap">Download</button>
+          </div>
+        </div>
+        <button type="button" class="w-full min-h-[44px] rounded bg-secondary text-on-secondary font-label text-label-lg inline-flex items-center justify-center gap-2">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">link</span>
+          <span>Copy Image Link</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-surface-secondary border-t border-outline">
+    <div class="max-w-[1200px] mx-auto px-page-x-desktop py-8 flex flex-col sm:flex-row justify-between gap-4 text-on-surface-muted font-label text-label-sm">
+      <span>© 2026 VidForge. Create Smarter. Grow Faster.</span>
+      <span>Independent third-party platform. Not affiliated with YouTube.</span>
+    </div>
+  </footer>
+
+
+
+</body></html>
