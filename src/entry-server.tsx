@@ -4,6 +4,7 @@ import { StaticRouter } from 'react-router-dom';
 import { App } from './App.tsx';
 
 export {
+  DEFAULT_SITE_URL,
   INDEXABLE_ROUTES,
   SEARCH_SEO,
   NOT_FOUND_SEO,

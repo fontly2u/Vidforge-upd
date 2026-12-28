@@ -20,24 +20,11 @@ function escapeXml(value) {
 }
 
 function buildSitemapXml(routes, siteUrl) {
-  if (!siteUrl) {
-    const routeComments = routes.map((r) => `  ${r.path}`).join('\n');
-    return `<?xml version="1.0" encoding="UTF-8"?>
-<!--
-  Production domain not configured yet (set VITE_SITE_URL at build time).
-  Once VITE_SITE_URL is configured (e.g. VITE_SITE_URL=https://your-domain.com npm run build),
-  canonical <url><loc>...</loc></url> entries for all ${routes.length} indexable routes below will be emitted automatically:
-${routeComments}
--->
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-</urlset>
-`;
-  }
-
+  const lastmod = new Date().toISOString().slice(0, 10);
   const urls = routes
     .map((route) => {
       const loc = route.path === '/' ? `${siteUrl}/` : `${siteUrl}${route.path}`;
-      return `  <url>\n    <loc>${escapeXml(loc)}</loc>\n  </url>`;
+      return `  <url>\n    <loc>${escapeXml(loc)}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>`;
     })
     .join('\n');
 
@@ -49,15 +36,13 @@ ${urls}
 }
 
 function buildRobotsTxt(siteUrl) {
-  const lines = ['User-agent: *', 'Allow: /'];
-  if (siteUrl) {
-    lines.push('', `Sitemap: ${siteUrl}/sitemap.xml`);
-  } else {
-    lines.push(
-      '',
-      '# Set VITE_SITE_URL at production build time to emit the Sitemap directive automatically.'
-    );
-  }
+  const lines = [
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /api/',
+    '',
+    `Sitemap: ${siteUrl}/sitemap.xml`,
+  ];
   return `${lines.join('\n')}\n`;
 }
 
@@ -74,7 +59,6 @@ function outputPathForRoute(routePath) {
 
 async function run() {
   const fileEnv = loadEnv('production', ROOT, 'VITE_');
-  const rawSiteUrl = process.env.VITE_SITE_URL ?? fileEnv.VITE_SITE_URL ?? '';
 
   const template = await fs.readFile(TEMPLATE_PATH, 'utf8');
   if (!SEO_MARKER_RE.test(template)) {
@@ -86,6 +70,7 @@ async function run() {
 
   const ssrEntry = await import(pathToFileURL(path.join(SSR_DIR, 'entry-server.js')).href);
   const {
+    DEFAULT_SITE_URL,
     render,
     INDEXABLE_ROUTES,
     SEARCH_SEO,
@@ -94,7 +79,8 @@ async function run() {
     renderHeadTags,
   } = ssrEntry;
 
-  const siteUrl = normalizeSiteUrl(rawSiteUrl);
+  const rawSiteUrl = process.env.VITE_SITE_URL || fileEnv.VITE_SITE_URL || DEFAULT_SITE_URL;
+  const siteUrl = normalizeSiteUrl(rawSiteUrl) || DEFAULT_SITE_URL;
   const routesToPrerender = [...INDEXABLE_ROUTES, SEARCH_SEO, NOT_FOUND_SEO];
 
   for (const route of routesToPrerender) {
@@ -117,13 +103,7 @@ async function run() {
   );
   await fs.writeFile(path.join(DIST_DIR, 'robots.txt'), buildRobotsTxt(siteUrl), 'utf8');
 
-  if (siteUrl) {
-    console.log(`[seo] Generated canonical URLs, sitemap.xml (${INDEXABLE_ROUTES.length} URLs), and robots.txt for ${siteUrl}`);
-  } else {
-    console.log(
-      '[seo] VITE_SITE_URL is unset: skipped canonical/og:url/Sitemap URL emission to avoid publishing preview or invented domains.'
-    );
-  }
+  console.log(`[seo] Generated canonical URLs, sitemap.xml (${INDEXABLE_ROUTES.length} URLs), and robots.txt for ${siteUrl}`);
 
   await fs.rm(SSR_DIR, { recursive: true, force: true });
 }

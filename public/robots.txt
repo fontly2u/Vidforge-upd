@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /api/
 
-# Set VITE_SITE_URL at production build time to emit the Sitemap directive automatically.
+Sitemap: https://vidforgehq.netlify.app/sitemap.xml

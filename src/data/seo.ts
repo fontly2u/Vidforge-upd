@@ -2,8 +2,9 @@ import { TOOLS_REGISTRY } from './tools.ts';
 import { VIDFORGE_FAQS } from './faqs.ts';
 
 export const SITE_NAME = 'VidForge';
+export const DEFAULT_SITE_URL = 'https://vidforgehq.netlify.app';
 export const SITE_DEFAULT_DESCRIPTION =
-  'Free browser-based YouTube creator utilities for transcripts, HD thumbnails, tags, titles, descriptions, and summaries. No account required.';
+  'Free browser-based YouTube creator toolkit for transcripts, HD thumbnails, tags, titles, descriptions, and summaries. No account required.';
 
 export interface RouteSeoEntry {
   path: string;
@@ -17,8 +18,7 @@ export interface RouteSeoEntry {
 
 /**
  * Normalizes a configured production site origin (e.g. from VITE_SITE_URL).
- * Returns an empty string when unset or invalid so temporary preview URLs
- * or invented domains are never emitted as canonicals or sitemap entries.
+ * Returns an empty string when invalid.
  */
 export function normalizeSiteUrl(raw?: string | null): string {
   if (!raw) return '';
@@ -40,7 +40,7 @@ export function getConfiguredSiteUrl(): string {
     typeof import.meta !== 'undefined' && import.meta.env
       ? (import.meta.env.VITE_SITE_URL as string | undefined)
       : undefined;
-  return normalizeSiteUrl(envUrl);
+  return normalizeSiteUrl(envUrl) || DEFAULT_SITE_URL;
 }
 
 function buildAbsoluteUrl(siteUrl: string, path: string): string | undefined {
@@ -147,7 +147,7 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
     path: '/tools/transcript-generator',
     title: 'YouTube Transcript Generator | VidForge',
     description:
-      'Retrieve available native captions from public YouTube video URLs, view timestamps when provided, and export clean TXT, SRT, or WebVTT files.',
+      'Generate word-for-word timestamped transcripts from public YouTube videos, search spoken phrases, and export clean TXT, SRT, or VTT files.',
     robots: 'index,follow',
     indexable: true,
     ogType: 'website',
@@ -156,7 +156,7 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
         siteUrl,
         '/tools/transcript-generator',
         'VidForge YouTube Transcript Generator',
-        'Retrieve available native captions from public YouTube video URLs, view timestamps when provided, and export clean TXT, SRT, or WebVTT files.'
+        'Generate word-for-word timestamped transcripts from public YouTube videos, search spoken phrases, and export clean TXT, SRT, or VTT files.'
       ),
   },
   {
@@ -195,7 +195,7 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
     path: '/tools/title-description-generator',
     title: 'YouTube Title & Description Generator | VidForge',
     description:
-      'Build structured YouTube video titles, timestamped description templates, and hashtags using practical hook formulas in your browser.',
+      'Generate strategy-backed YouTube video titles, structured descriptions, and hashtags tailored to your topic, target audience, and tone.',
     robots: 'index,follow',
     indexable: true,
     ogType: 'website',
@@ -204,7 +204,7 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
         siteUrl,
         '/tools/title-description-generator',
         'VidForge Title & Description Generator',
-        'Build structured YouTube video titles, timestamped description templates, and hashtags using practical hook formulas in your browser.'
+        'Generate strategy-backed YouTube video titles, structured descriptions, and hashtags tailored to your topic, target audience, and tone.'
       ),
   },
   {
@@ -351,9 +351,10 @@ export function escapeHtmlAttr(value: string): string {
 }
 
 export function renderHeadTags(entry: RouteSeoEntry, siteUrl: string): string {
-  const safeSiteUrl = normalizeSiteUrl(siteUrl);
+  const safeSiteUrl = normalizeSiteUrl(siteUrl) || DEFAULT_SITE_URL;
   const canonicalUrl =
-    entry.indexable && safeSiteUrl ? buildAbsoluteUrl(safeSiteUrl, entry.path) : undefined;
+    entry.indexable ? buildAbsoluteUrl(safeSiteUrl, entry.path) : undefined;
+  const ogImageUrl = `${safeSiteUrl}/pwa-512x512.png`;
   const jsonLd = entry.buildJsonLd ? entry.buildJsonLd(safeSiteUrl) : null;
 
   const lines: string[] = [
@@ -368,9 +369,14 @@ export function renderHeadTags(entry: RouteSeoEntry, siteUrl: string): string {
 
   lines.push(
     `<meta property="og:type" content="${entry.ogType}" />`,
+    `<meta property="og:locale" content="en_US" />`,
     `<meta property="og:site_name" content="${escapeHtmlAttr(SITE_NAME)}" />`,
     `<meta property="og:title" content="${escapeHtmlAttr(entry.title)}" />`,
-    `<meta property="og:description" content="${escapeHtmlAttr(entry.description)}" />`
+    `<meta property="og:description" content="${escapeHtmlAttr(entry.description)}" />`,
+    `<meta property="og:image" content="${escapeHtmlAttr(ogImageUrl)}" />`,
+    `<meta property="og:image:width" content="512" />`,
+    `<meta property="og:image:height" content="512" />`,
+    `<meta property="og:image:alt" content="${escapeHtmlAttr(entry.title)}" />`
   );
 
   if (canonicalUrl) {
@@ -380,7 +386,8 @@ export function renderHeadTags(entry: RouteSeoEntry, siteUrl: string): string {
   lines.push(
     `<meta name="twitter:card" content="summary" />`,
     `<meta name="twitter:title" content="${escapeHtmlAttr(entry.title)}" />`,
-    `<meta name="twitter:description" content="${escapeHtmlAttr(entry.description)}" />`
+    `<meta name="twitter:description" content="${escapeHtmlAttr(entry.description)}" />`,
+    `<meta name="twitter:image" content="${escapeHtmlAttr(ogImageUrl)}" />`
   );
 
   if (jsonLd) {

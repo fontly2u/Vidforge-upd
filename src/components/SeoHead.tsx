@@ -76,10 +76,17 @@ export const SeoHead: React.FC = () => {
 
     upsertCanonical(canonicalUrl);
 
+    const ogImageUrl = `${siteUrl}/pwa-512x512.png`;
+
     upsertMeta('property', 'og:type', entry.ogType);
+    upsertMeta('property', 'og:locale', 'en_US');
     upsertMeta('property', 'og:site_name', SITE_NAME);
     upsertMeta('property', 'og:title', entry.title);
     upsertMeta('property', 'og:description', entry.description);
+    upsertMeta('property', 'og:image', ogImageUrl);
+    upsertMeta('property', 'og:image:width', '512');
+    upsertMeta('property', 'og:image:height', '512');
+    upsertMeta('property', 'og:image:alt', entry.title);
     if (canonicalUrl) {
       upsertMeta('property', 'og:url', canonicalUrl);
     } else {
@@ -89,6 +96,7 @@ export const SeoHead: React.FC = () => {
     upsertMeta('name', 'twitter:card', 'summary');
     upsertMeta('name', 'twitter:title', entry.title);
     upsertMeta('name', 'twitter:description', entry.description);
+    upsertMeta('name', 'twitter:image', ogImageUrl);
 
     const jsonLd = entry.buildJsonLd ? entry.buildJsonLd(siteUrl) : null;
     upsertJsonLd(jsonLd);
