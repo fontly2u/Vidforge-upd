@@ -71,8 +71,18 @@ export const PrivacyLegalPage: React.FC<PrivacyLegalPageProps> = ({
 
         <article className="bg-[#1C202A] border border-[#292E39] rounded-xl p-6 flex flex-col gap-3 shadow-xl">
           <h2 className="text-lg font-bold text-white font-headline flex items-center gap-2">
+            <span className="material-symbols-outlined text-[#568DFF] text-[20px]">monitoring</span>
+            <span>3. Website Analytics (Google Analytics 4)</span>
+          </h2>
+          <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
+            VidForge uses Google Analytics 4 to understand website traffic and how the site is used. Google may collect usage information such as page views, device and browser information, and site interactions. VidForge does not send submitted video URLs, transcripts, search query text, or generated outputs as analytics parameters, and analytics data is processed according to Google&apos;s applicable privacy policies.
+          </p>
+        </article>
+
+        <article className="bg-[#1C202A] border border-[#292E39] rounded-xl p-6 flex flex-col gap-3 shadow-xl">
+          <h2 className="text-lg font-bold text-white font-headline flex items-center gap-2">
             <span className="material-symbols-outlined text-[#FFB547] text-[20px]">gavel</span>
-            <span>3. YouTube &amp; Google Trademark Disclaimer</span>
+            <span>4. YouTube &amp; Google Trademark Disclaimer</span>
           </h2>
           <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
             YouTube is a registered trademark of Google LLC. VidForge is an independent utility platform and is not sponsored by, endorsed by, or directly affiliated with YouTube or Google LLC. All video titles, thumbnails, and captions extracted belong to their respective creators and copyright owners.
@@ -82,7 +92,7 @@ export const PrivacyLegalPage: React.FC<PrivacyLegalPageProps> = ({
         <article className="bg-[#1C202A] border border-[#292E39] rounded-xl p-6 flex flex-col gap-3 shadow-xl">
           <h2 className="text-lg font-bold text-white font-headline flex items-center gap-2">
             <span className="material-symbols-outlined text-[#FF4545] text-[20px]">sync</span>
-            <span>4. Responsible Usage</span>
+            <span>5. Responsible Usage</span>
           </h2>
           <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
             Transcripts and thumbnails are provided for personal educational research, workflow acceleration, accessibility, and content improvement. Users are responsible for complying with YouTube's Terms of Service and applicable copyright laws.

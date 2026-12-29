@@ -11,6 +11,7 @@ import { RecentlyUsedBar } from './components/RecentlyUsedBar.tsx';
 import { PWAInstallBanner } from './components/PWAInstallBanner.tsx';
 import { PWAStatusBars } from './components/PWAStatusBars.tsx';
 import { SeoHead } from './components/SeoHead.tsx';
+import { GoogleAnalytics } from './components/GoogleAnalytics.tsx';
 
 // Core Tool Views
 import { TranscriptGenerator } from './components/tools/TranscriptGenerator.tsx';
@@ -521,6 +522,7 @@ export const App: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-[#0B0D12] text-white">
       <SeoHead />
+      <GoogleAnalytics />
       {/* Universal Dark Navbar */}
       <Header
         onOpenSearch={() => setSearchModalOpen(true)}
