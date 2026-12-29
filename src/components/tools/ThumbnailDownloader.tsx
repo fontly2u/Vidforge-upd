@@ -7,6 +7,8 @@ import {
   VerifiedThumbnail,
   verifyAllThumbnails,
 } from '../../utils/thumbnail.ts';
+import { THUMBNAIL_DOWNLOADER_FAQS } from '../../data/faqs.ts';
+import { ToolFaqList } from './ToolFaqList.tsx';
 
 interface ThumbnailDownloaderProps {
   initialUrl?: string;
@@ -515,13 +517,65 @@ export const ThumbnailDownloader: React.FC<ThumbnailDownloaderProps> = ({
         </div>
       </section>
 
-      {/* 5. Explanatory Note */}
-      <section className="bg-[#171A22] border border-[#292E39] rounded-xl p-6 flex flex-col gap-2">
-        <h3 className="text-sm font-semibold text-white">About verified thumbnail availability</h3>
-        <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
-          Not every YouTube video has a 1280×720 (MaxRes) or 640×480 (SD) thumbnail. When a size does not exist, YouTube often responds with a small 120×90 placeholder image instead. VidForge fetches each option&apos;s real dimensions and file status before enabling downloads so you never receive a fake placeholder labeled as HD.
-        </p>
+      {/* 5. Explanatory Guide, Resolution Details & Workflow */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-[#292E39]">
+        <div className="bg-[#171A22] border border-[#292E39] rounded-xl p-6 flex flex-col gap-3">
+          <h2 className="text-base font-semibold text-white">About verified thumbnail availability</h2>
+          <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
+            Not every YouTube video has a 1280×720 (MaxRes) or 640×480 (SD) thumbnail. When a size does not exist, YouTube often serves a 120×90 placeholder image instead. VidForge verifies each JPEG&apos;s real dimensions and byte size before enabling downloads so you never save a fake placeholder labeled as HD.
+          </p>
+          <p className="text-xs text-[#A1A7B3] leading-relaxed">
+            Supports standard <span className="font-mono text-white">watch</span>, <span className="font-mono text-white">youtu.be</span>, <span className="font-mono text-white">shorts</span>, <span className="font-mono text-white">embed</span>, <span className="font-mono text-white">live</span> URLs, or bare 11-character video IDs. Review our{' '}
+            <Link to="/privacy/" className="text-[#568DFF] hover:underline">
+              responsible usage notice
+            </Link>
+            .
+          </p>
+        </div>
+
+        <div className="bg-[#171A22] border border-[#292E39] rounded-xl p-6 flex flex-col gap-3">
+          <h2 className="text-base font-semibold text-white">YouTube thumbnail size reference</h2>
+          <ul className="flex flex-col gap-2 text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
+            <li><strong className="text-white">MaxRes (1280×720):</strong> Highest resolution available for HD custom thumbnails.</li>
+            <li><strong className="text-white">SD (640×480):</strong> Standard Definition 4:3 asset when uploaded or generated.</li>
+            <li><strong className="text-white">HQ (480×360) &amp; MQ (320×180):</strong> Reliable fallbacks when MaxRes or SD is absent.</li>
+          </ul>
+        </div>
       </section>
+
+      <section className="bg-[#171A22] border border-[#292E39] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-sm sm:text-base font-semibold text-white">Package the Rest of Your Video</h2>
+          <p className="text-xs text-[#A1A7B3]">
+            Pair your thumbnail research with optimized titles, descriptions, and public tag insights.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold">
+          <Link
+            to="/tools/title-description-generator/"
+            className="px-3.5 py-2 rounded-lg bg-[#1C202A] border border-[#292E39] hover:border-[#2878FF] text-white transition-colors"
+          >
+            Title &amp; Description →
+          </Link>
+          <Link
+            to="/tools/tags-extractor/"
+            className="px-3.5 py-2 rounded-lg bg-[#1C202A] border border-[#292E39] hover:border-[#2878FF] text-white transition-colors"
+          >
+            Tags Extractor →
+          </Link>
+          <Link
+            to="/tools/transcript-generator/"
+            className="px-3.5 py-2 rounded-lg bg-[#1C202A] border border-[#292E39] hover:border-[#2878FF] text-white transition-colors"
+          >
+            Transcript Generator →
+          </Link>
+        </div>
+      </section>
+
+      <ToolFaqList
+        heading="YouTube Thumbnail Downloader FAQs"
+        faqs={THUMBNAIL_DOWNLOADER_FAQS}
+      />
     </div>
   );
 };

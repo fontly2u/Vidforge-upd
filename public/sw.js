@@ -1,7 +1,7 @@
 /* VidForge Production Service Worker — Stage 4 PWA */
 'use strict';
 
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const SHELL_CACHE = `vidforge-shell-${CACHE_VERSION}`;
 const ASSET_CACHE = `vidforge-assets-${CACHE_VERSION}`;
 const FONT_CACHE = `vidforge-fonts-${CACHE_VERSION}`;

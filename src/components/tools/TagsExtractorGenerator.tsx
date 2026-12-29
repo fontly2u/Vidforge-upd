@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ViewState } from '../../types/index.ts';
 import { sanitizeUserFacingError } from '../../utils/sanitizeMessage.ts';
+import { TAGS_EXTRACTOR_FAQS } from '../../data/faqs.ts';
+import { ToolFaqList } from './ToolFaqList.tsx';
 
 interface VideoMetadataResponse {
   videoId: string;
@@ -599,6 +601,61 @@ export const TagsExtractorGenerator: React.FC<TagsExtractorGeneratorProps> = ({
           </div>
         </section>
       </div>
+
+      {/* 4. Mode Comparison, Strategy Guide & Workflow */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-[#292E39]">
+        <div className="bg-[#171A22] border border-[#292E39] rounded-xl p-6 flex flex-col gap-3">
+          <h2 className="text-base font-semibold text-white">
+            Mode A vs. Mode B: Extracting &amp; Generating Tags
+          </h2>
+          <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
+            <strong className="text-white">Mode A (Extract)</strong> reads live public metadata—title, channel name, description, and creator tags—using any YouTube URL or 11-character ID. If a creator left tags empty, VidForge states that honestly instead of guessing. <strong className="text-white">Mode B (Generate)</strong> builds categorized Primary, Supporting, and Long-tail tags from your topic, filters generic spam words, and fits YouTube Studio&apos;s 500-character limit.
+          </p>
+        </div>
+
+        <div className="bg-[#171A22] border border-[#292E39] rounded-xl p-6 flex flex-col gap-3">
+          <h2 className="text-base font-semibold text-white">
+            How YouTube Tags Fit Your Metadata
+          </h2>
+          <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
+            YouTube primarily uses your video&apos;s title, thumbnail, and description to match viewers, while tags help cover spelling variants and topic context. Combine focused Primary keywords with specific Long-tail search phrases rather than stuffing unrelated trending terms.
+          </p>
+        </div>
+      </section>
+
+      <section className="bg-[#171A22] border border-[#292E39] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-sm sm:text-base font-semibold text-white">Complete Your Upload Metadata</h2>
+          <p className="text-xs text-[#A1A7B3]">
+            Turn your target keywords into clickable titles, grounded descriptions, and verified thumbnails.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold">
+          <Link
+            to="/tools/title-description-generator/"
+            className="px-3.5 py-2 rounded-lg bg-[#1C202A] border border-[#292E39] hover:border-[#2878FF] text-white transition-colors"
+          >
+            Title &amp; Description →
+          </Link>
+          <Link
+            to="/tools/thumbnail-downloader/"
+            className="px-3.5 py-2 rounded-lg bg-[#1C202A] border border-[#292E39] hover:border-[#2878FF] text-white transition-colors"
+          >
+            Thumbnail Downloader →
+          </Link>
+          <Link
+            to="/tools/transcript-generator/"
+            className="px-3.5 py-2 rounded-lg bg-[#1C202A] border border-[#292E39] hover:border-[#2878FF] text-white transition-colors"
+          >
+            Transcript Generator →
+          </Link>
+        </div>
+      </section>
+
+      <ToolFaqList
+        heading="YouTube Tags Extractor & Generator FAQs"
+        faqs={TAGS_EXTRACTOR_FAQS}
+      />
     </div>
   );
 };

@@ -15,14 +15,22 @@ export const AllToolsPage: React.FC<AllToolsPageProps> = ({
   onToggleFavorite,
 }) => {
   const [filterQuery, setFilterQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [selectedCategory, setSelectedCategory] = useState<'All' | 'Extractors' | 'Optimization' | 'Generation'>('All');
 
   const filteredTools = TOOLS_REGISTRY.filter((tool) => {
+    const matchesCategory = selectedCategory === 'All' || tool.category === selectedCategory;
     const matchesQuery =
       tool.name.toLowerCase().includes(filterQuery.toLowerCase()) ||
       tool.description.toLowerCase().includes(filterQuery.toLowerCase());
-    return matchesQuery;
+    return matchesCategory && matchesQuery;
   });
+
+  const categories: Array<{ id: 'All' | 'Extractors' | 'Optimization' | 'Generation'; label: string }> = [
+    { id: 'All', label: 'All YouTube Tools (5)' },
+    { id: 'Extractors', label: 'Extractors (2)' },
+    { id: 'Optimization', label: 'Optimization (2)' },
+    { id: 'Generation', label: 'Generation (1)' },
+  ];
 
   return (
     <div className="max-w-[1200px] w-full mx-auto px-4 sm:px-6 py-8 flex flex-col gap-8">
@@ -31,10 +39,10 @@ export const AllToolsPage: React.FC<AllToolsPageProps> = ({
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="flex flex-col gap-1.5">
             <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight font-headline">
-              All Creator Tools
+              All YouTube Creator Tools
             </h1>
             <p className="text-sm sm:text-base text-[#A1A7B3]">
-              Browse active YouTube utilities and upcoming creator platform categories.
+              Compare all five free VidForge utilities by input format, output type, and workflow stage.
             </p>
           </div>
 
@@ -54,32 +62,20 @@ export const AllToolsPage: React.FC<AllToolsPageProps> = ({
 
         {/* Category Filter Chips */}
         <div className="flex flex-wrap items-center gap-2 pt-1" role="group" aria-label="Tool categories">
-          <button
-            type="button"
-            onClick={() => setSelectedCategory('All')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-              selectedCategory === 'All'
-                ? 'bg-[#2878FF] text-[#0B0D12]'
-                : 'bg-[#171A22] text-[#A1A7B3] border border-[#292E39] hover:text-white'
-            }`}
-          >
-            YouTube (5 Active)
-          </button>
-          <span className="px-3.5 py-1.5 rounded-full bg-[#171A22] border border-[#292E39] text-[#A1A7B3] text-xs font-medium whitespace-nowrap">
-            TikTok (Planned)
-          </span>
-          <span className="px-3.5 py-1.5 rounded-full bg-[#171A22] border border-[#292E39] text-[#A1A7B3] text-xs font-medium whitespace-nowrap">
-            Instagram (Planned)
-          </span>
-          <span className="px-3.5 py-1.5 rounded-full bg-[#171A22] border border-[#292E39] text-[#A1A7B3] text-xs font-medium whitespace-nowrap">
-            Podcast Tools (Planned)
-          </span>
-          <span className="px-3.5 py-1.5 rounded-full bg-[#171A22] border border-[#292E39] text-[#A1A7B3] text-xs font-medium whitespace-nowrap">
-            AI Writing (Planned)
-          </span>
-          <span className="px-3.5 py-1.5 rounded-full bg-[#171A22] border border-[#292E39] text-[#A1A7B3] text-xs font-medium whitespace-nowrap">
-            Thumbnail &amp; Image (Planned)
-          </span>
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setSelectedCategory(cat.id)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                selectedCategory === cat.id
+                  ? 'bg-[#2878FF] text-[#0B0D12]'
+                  : 'bg-[#171A22] text-[#A1A7B3] border border-[#292E39] hover:text-white'
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
         </div>
       </section>
 
@@ -157,35 +153,118 @@ export const AllToolsPage: React.FC<AllToolsPageProps> = ({
         </div>
       </section>
 
+      {/* Active Tools Quick Comparison */}
+      <section className="bg-[#171A22] border border-[#292E39] rounded-xl p-6 flex flex-col gap-4 shadow-xl">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-base sm:text-lg font-bold text-white font-headline">
+            Active Tools Comparison: Inputs, Outputs &amp; Limits
+          </h2>
+          <p className="text-xs sm:text-sm text-[#A1A7B3]">
+            Choose the right tool based on what you already have—a YouTube link, a raw transcript, or a video topic.
+          </p>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr className="border-b border-[#292E39] text-[#A1A7B3]">
+                <th className="py-2.5 pr-4 font-semibold">Tool</th>
+                <th className="py-2.5 pr-4 font-semibold">Accepted Input</th>
+                <th className="py-2.5 pr-4 font-semibold">Output</th>
+                <th className="py-2.5 font-semibold">Key Notes</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#292E39]/60 text-[#D4D8E1]">
+              <tr>
+                <td className="py-3 pr-4 font-semibold text-white whitespace-nowrap">
+                  <Link to="/tools/transcript-generator/" className="text-[#568DFF] hover:underline">
+                    Transcript Generator
+                  </Link>
+                </td>
+                <td className="py-3 pr-4">Full public YouTube URL (watch, Shorts, youtu.be, embed, live)</td>
+                <td className="py-3 pr-4">Verbatim spoken text with [mm:ss] timestamps; TXT, SRT, VTT</td>
+                <td className="py-3">Full URL required (no bare 11-char IDs); direct Summarizer handover</td>
+              </tr>
+              <tr>
+                <td className="py-3 pr-4 font-semibold text-white whitespace-nowrap">
+                  <Link to="/tools/thumbnail-downloader/" className="text-[#568DFF] hover:underline">
+                    Thumbnail Downloader
+                  </Link>
+                </td>
+                <td className="py-3 pr-4">YouTube URL or 11-character video ID</td>
+                <td className="py-3 pr-4">Verified MaxRes (1280×720), SD (640×480), HQ (480×360), MQ (320×180) JPEGs</td>
+                <td className="py-3">Detects &amp; blocks 120×90 placeholder images automatically</td>
+              </tr>
+              <tr>
+                <td className="py-3 pr-4 font-semibold text-white whitespace-nowrap">
+                  <Link to="/tools/tags-extractor/" className="text-[#568DFF] hover:underline">
+                    Tags Extractor &amp; Generator
+                  </Link>
+                </td>
+                <td className="py-3 pr-4">Mode A: URL or video ID · Mode B: Topic (3–240 chars) + optional title</td>
+                <td className="py-3 pr-4">Public tags + video details (Mode A) or categorized tags (Mode B)</td>
+                <td className="py-3">Respects 500-character YouTube Studio tag budget; filters generic spam</td>
+              </tr>
+              <tr>
+                <td className="py-3 pr-4 font-semibold text-white whitespace-nowrap">
+                  <Link to="/tools/title-description-generator/" className="text-[#568DFF] hover:underline">
+                    Title &amp; Description Generator
+                  </Link>
+                </td>
+                <td className="py-3 pr-4">Topic, summary, target audience, category, tone, optional keywords</td>
+                <td className="py-3 pr-4">Content analysis, 10 strategy-explained titles, description, hashtags</td>
+                <td className="py-3">Shows character counts; never invents chapters or links</td>
+              </tr>
+              <tr>
+                <td className="py-3 pr-4 font-semibold text-white whitespace-nowrap">
+                  <Link to="/tools/transcript-summarizer/" className="text-[#568DFF] hover:underline">
+                    Transcript Summarizer
+                  </Link>
+                </td>
+                <td className="py-3 pr-4">Pasted transcript text (30–48,000 characters) + optional reference URL</td>
+                <td className="py-3 pr-4">Key Points, Short, Detailed, Takeaways, and Chapters (+ TXT export)</td>
+                <td className="py-3">Chunks transcripts over 12,000 chars automatically; preserves real timestamps</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       {/* Expansion Architecture (Future Categories from design) */}
       <section className="bg-[#171A22] border border-[#292E39] rounded-xl p-6 flex flex-col gap-4 shadow-xl">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-white font-headline">
-              Expanding Creator Ecosystem
+              Planned Ecosystem Roadmap
             </h2>
             <p className="text-xs sm:text-sm text-[#A1A7B3]">
-              Upcoming categories designed to plug seamlessly into the same VidForge utilitarian interface.
+              Future creator categories planned around the same browser-first workflow (not yet released).
             </p>
           </div>
+          <Link
+            to="/help/"
+            className="text-xs font-semibold text-[#568DFF] hover:text-white transition-colors"
+          >
+            Read Creator FAQs →
+          </Link>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="bg-[#0B0D12] border border-[#292E39] rounded-lg p-4 flex flex-col gap-1">
             <span className="text-sm font-semibold text-white">TikTok Tools</span>
-            <span className="text-xs text-[#A1A7B3]">Captions &amp; Hook Formulas</span>
+            <span className="text-xs text-[#A1A7B3]">Planned · Captions &amp; Hook Formulas</span>
           </div>
           <div className="bg-[#0B0D12] border border-[#292E39] rounded-lg p-4 flex flex-col gap-1">
             <span className="text-sm font-semibold text-white">Instagram Tools</span>
-            <span className="text-xs text-[#A1A7B3]">Reels &amp; Carousel Copy</span>
+            <span className="text-xs text-[#A1A7B3]">Planned · Reels &amp; Carousel Copy</span>
           </div>
           <div className="bg-[#0B0D12] border border-[#292E39] rounded-lg p-4 flex flex-col gap-1">
             <span className="text-sm font-semibold text-white">Podcast Tools</span>
-            <span className="text-xs text-[#A1A7B3]">Show Notes &amp; Timecodes</span>
+            <span className="text-xs text-[#A1A7B3]">Planned · Show Notes &amp; Timecodes</span>
           </div>
           <div className="bg-[#0B0D12] border border-[#292E39] rounded-lg p-4 flex flex-col gap-1">
             <span className="text-sm font-semibold text-white">Creator Productivity</span>
-            <span className="text-xs text-[#A1A7B3]">Scripts &amp; Checklists</span>
+            <span className="text-xs text-[#A1A7B3]">Planned · Scripts &amp; Checklists</span>
           </div>
         </div>
       </section>

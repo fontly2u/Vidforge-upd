@@ -125,7 +125,7 @@ export function getThumbnailUrls(videoId: string): ThumbnailOption[] {
   return [
     {
       key: 'maxres',
-      label: 'HD MaxRes (1080p / 720p)',
+      label: 'HD MaxRes (720p)',
       dimensions: '1280 × 720 px',
       url: `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`,
       isMaxRes: true,

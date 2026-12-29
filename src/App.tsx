@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Routes, Route, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ToolId } from './types/index.ts';
 import { TOOLS_REGISTRY, getToolByPath } from './data/tools.ts';
+import { VIDFORGE_FAQS } from './data/faqs.ts';
 import { Header } from './components/Header.tsx';
 import { Footer } from './components/Footer.tsx';
 import { SearchModal } from './components/SearchModal.tsx';
@@ -320,8 +321,56 @@ export const App: React.FC = () => {
                       Get clean output
                     </h3>
                     <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
-                      Copy, edit, or download clean formats like TXT, SRT, VTT, or HD MaxRes thumbnails.
+                      Copy, edit, or download clean formats like TXT, SRT, VTT, or verified 1280×720 MaxRes thumbnails.
                     </p>
+                  </div>
+                </div>
+
+                {/* Connected 5-Tool Workflow Chain */}
+                <div className="mt-8 bg-[#1C202A] border border-[#292E39] rounded-xl p-5 flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-white font-headline">
+                      Connected 5-Tool YouTube Workflow
+                    </h3>
+                    <span className="text-xs text-[#A1A7B3]">
+                      Use tools standalone or chain them end to end
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <Link
+                      to="/tools/transcript-generator/"
+                      className="px-3 py-1.5 rounded-lg bg-[#0B0D12] border border-[#292E39] text-white hover:border-[#2878FF] hover:text-[#568DFF] transition-colors"
+                    >
+                      1. Transcript Generator
+                    </Link>
+                    <span className="text-[#A1A7B3]" aria-hidden="true">→</span>
+                    <Link
+                      to="/tools/transcript-summarizer/"
+                      className="px-3 py-1.5 rounded-lg bg-[#0B0D12] border border-[#292E39] text-white hover:border-[#2878FF] hover:text-[#568DFF] transition-colors"
+                    >
+                      2. Transcript Summarizer
+                    </Link>
+                    <span className="text-[#A1A7B3]" aria-hidden="true">→</span>
+                    <Link
+                      to="/tools/title-description-generator/"
+                      className="px-3 py-1.5 rounded-lg bg-[#0B0D12] border border-[#292E39] text-white hover:border-[#2878FF] hover:text-[#568DFF] transition-colors"
+                    >
+                      3. Title &amp; Description Generator
+                    </Link>
+                    <span className="text-[#A1A7B3]" aria-hidden="true">→</span>
+                    <Link
+                      to="/tools/tags-extractor/"
+                      className="px-3 py-1.5 rounded-lg bg-[#0B0D12] border border-[#292E39] text-white hover:border-[#2878FF] hover:text-[#568DFF] transition-colors"
+                    >
+                      4. Tags Extractor &amp; Generator
+                    </Link>
+                    <span className="text-[#A1A7B3]" aria-hidden="true">→</span>
+                    <Link
+                      to="/tools/thumbnail-downloader/"
+                      className="px-3 py-1.5 rounded-lg bg-[#0B0D12] border border-[#292E39] text-white hover:border-[#2878FF] hover:text-[#568DFF] transition-colors"
+                    >
+                      5. Thumbnail Downloader
+                    </Link>
                   </div>
                 </div>
               </div>
@@ -410,6 +459,60 @@ export const App: React.FC = () => {
                     </p>
                   </div>
                 </div>
+              </div>
+            </section>
+
+            {/* Quick Answers / FAQ Preview */}
+            <section className="max-w-[1200px] w-full mx-auto px-4 sm:px-6 pb-8">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+                <div className="flex flex-col gap-1">
+                  <span className="font-mono text-xs text-[#568DFF] uppercase tracking-wider">
+                    04 / Quick Answers
+                  </span>
+                  <h2 className="text-2xl sm:text-3xl font-bold text-white font-headline">
+                    Common Creator Questions
+                  </h2>
+                </div>
+                <div className="flex items-center gap-4 text-xs sm:text-sm font-semibold">
+                  <Link
+                    to="/help/"
+                    className="text-[#568DFF] hover:text-white transition-colors"
+                  >
+                    View all FAQs →
+                  </Link>
+                  <Link
+                    to="/about/"
+                    className="text-[#A1A7B3] hover:text-white transition-colors"
+                  >
+                    About VidForge
+                  </Link>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                {[VIDFORGE_FAQS[0], VIDFORGE_FAQS[2], VIDFORGE_FAQS[3]].map((faq) => (
+                  <article
+                    key={faq.q}
+                    className="bg-[#171A22] border border-[#292E39] rounded-xl p-5 flex flex-col justify-between gap-3"
+                  >
+                    <div className="flex flex-col gap-2">
+                      <h3 className="text-sm font-bold text-white leading-snug">
+                        {faq.q}
+                      </h3>
+                      <p className="text-xs text-[#A1A7B3] leading-relaxed">
+                        {faq.a}
+                      </p>
+                    </div>
+                    {faq.toolPath && faq.toolLabel && (
+                      <Link
+                        to={faq.toolPath}
+                        className="text-xs font-semibold text-[#568DFF] hover:text-white transition-colors w-fit"
+                      >
+                        {faq.toolLabel} →
+                      </Link>
+                    )}
+                  </article>
+                ))}
               </div>
             </section>
     </div>

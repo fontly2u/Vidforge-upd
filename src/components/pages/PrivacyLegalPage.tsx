@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ViewState } from '../../types/index.ts';
 
 interface PrivacyLegalPageProps {
@@ -29,7 +30,7 @@ export const PrivacyLegalPage: React.FC<PrivacyLegalPageProps> = ({
           Privacy Policy &amp; Legal Notices
         </h1>
         <p className="text-base sm:text-lg text-[#A1A7B3] leading-relaxed">
-          VidForge is designed as a client-side creator utility that respects user privacy by default.
+          VidForge is designed as an account-free creator utility that minimizes data retention by default.
         </p>
       </section>
 
@@ -38,10 +39,10 @@ export const PrivacyLegalPage: React.FC<PrivacyLegalPageProps> = ({
         <article className="bg-[#1C202A] border border-[#292E39] rounded-xl p-6 flex flex-col gap-3 shadow-xl">
           <h2 className="text-lg font-bold text-white font-headline flex items-center gap-2">
             <span className="material-symbols-outlined text-[#25C685] text-[20px]">shield</span>
-            <span>1. Zero Personal Data Collection</span>
+            <span>1. Account-Free, Stateless Processing</span>
           </h2>
           <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
-            VidForge does not require accounts, passwords, or emails. We do not maintain server-side user databases, track individual video URLs against IP addresses, or monetize your search queries.
+            VidForge does not require accounts, passwords, or emails. When you request a transcript, public metadata lookup, tag suggestions, title ideas, or a transcript summary, your input is processed statelessly to return your result—VidForge does not save submitted URLs, transcripts, or user profiles to a persistent database.
           </p>
         </article>
 
@@ -87,6 +88,23 @@ export const PrivacyLegalPage: React.FC<PrivacyLegalPageProps> = ({
             Transcripts and thumbnails are provided for personal educational research, workflow acceleration, accessibility, and content improvement. Users are responsible for complying with YouTube's Terms of Service and applicable copyright laws.
           </p>
         </article>
+
+        <div className="bg-[#171A22] border border-[#292E39] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+          <span className="text-xs sm:text-sm text-[#A1A7B3]">
+            Looking for tool instructions or usage answers?
+          </span>
+          <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm font-semibold">
+            <Link to="/tools/" className="text-[#568DFF] hover:text-white transition-colors">
+              All Tools →
+            </Link>
+            <Link to="/help/" className="text-[#568DFF] hover:text-white transition-colors">
+              Help &amp; FAQs →
+            </Link>
+            <Link to="/about/" className="text-[#A1A7B3] hover:text-white transition-colors">
+              About VidForge →
+            </Link>
+          </div>
+        </div>
       </div>
     </div>
   );

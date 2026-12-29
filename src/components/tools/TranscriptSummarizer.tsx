@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { ViewState } from '../../types/index.ts';
 import { downloadFile } from '../../utils/youtube.ts';
 import { sanitizeUserFacingError } from '../../utils/sanitizeMessage.ts';
+import { TRANSCRIPT_SUMMARIZER_FAQS } from '../../data/faqs.ts';
+import { ToolFaqList } from './ToolFaqList.tsx';
 
 interface TranscriptSummarizerProps {
   initialTranscript?: string;
@@ -284,7 +286,10 @@ export const TranscriptSummarizer: React.FC<TranscriptSummarizerProps> = ({
               className="w-full min-h-[44px] px-3.5 py-2 rounded-lg bg-[#0B0D12] border border-[#292E39] text-white placeholder-[#A1A7B3] text-sm focus:border-[#2878FF] focus:outline-none"
             />
             <span className="text-[11px] text-[#A1A7B3]">
-              Summaries analyze the transcript text below directly.
+              Summaries analyze the transcript text below directly.{' '}
+              <Link to="/tools/transcript-generator/" className="text-[#568DFF] hover:underline">
+                Extract a transcript from a URL first →
+              </Link>
             </span>
           </label>
 
@@ -543,7 +548,7 @@ export const TranscriptSummarizer: React.FC<TranscriptSummarizerProps> = ({
                           {ch.timestamp ? ch.timestamp : `Part ${idx + 1}`}
                         </span>
                         <div>
-                          <h4 className="text-sm font-semibold text-white">{ch.title}</h4>
+                          <h3 className="text-sm font-semibold text-white">{ch.title}</h3>
                           <p className="text-xs text-[#A1A7B3] mt-0.5">{ch.description}</p>
                         </div>
                       </div>
@@ -555,6 +560,61 @@ export const TranscriptSummarizer: React.FC<TranscriptSummarizerProps> = ({
           </div>
         </section>
       </div>
+
+      {/* 4. Transcript Processing Guide & Connected Workflow */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-[#292E39]">
+        <div className="bg-[#171A22] border border-[#292E39] rounded-xl p-6 flex flex-col gap-3">
+          <h2 className="text-base font-semibold text-white">
+            5 Summary Modes &amp; Automatic Long-Transcript Chunking
+          </h2>
+          <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
+            Paste between 30 and 48,000 characters of transcript text to generate <strong className="text-white">Key Points</strong>, a quick <strong className="text-white">Short TL;DR</strong>, <strong className="text-white">Detailed</strong> topic sections, actionable <strong className="text-white">Takeaways</strong>, and <strong className="text-white">Chapters</strong> in one pass. Inputs longer than 12,000 characters are split cleanly at line boundaries into up to 5 ordered sections without dropping content.
+          </p>
+        </div>
+
+        <div className="bg-[#171A22] border border-[#292E39] rounded-xl p-6 flex flex-col gap-3">
+          <h2 className="text-base font-semibold text-white">
+            Honest Timecodes &amp; Reference URL Behavior
+          </h2>
+          <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
+            The optional Video URL box stores a reference link only—it does not download video audio by itself. When your pasted transcript includes <span className="font-mono text-white">[mm:ss]</span> cues (such as a handoff from Transcript Generator), Chapters preserve those exact timestamps; otherwise sections appear as <strong className="text-white">Part 1, Part 2</strong> without invented timecodes.
+          </p>
+        </div>
+      </section>
+
+      <section className="bg-[#171A22] border border-[#292E39] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-sm sm:text-base font-semibold text-white">Connect Your Next Step</h2>
+          <p className="text-xs text-[#A1A7B3]">
+            Turn your summary takeaways into fresh video titles, descriptions, or search tags.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold">
+          <Link
+            to="/tools/transcript-generator/"
+            className="px-3.5 py-2 rounded-lg bg-[#1C202A] border border-[#292E39] hover:border-[#2878FF] text-white transition-colors"
+          >
+            Transcript Generator →
+          </Link>
+          <Link
+            to="/tools/title-description-generator/"
+            className="px-3.5 py-2 rounded-lg bg-[#1C202A] border border-[#292E39] hover:border-[#2878FF] text-white transition-colors"
+          >
+            Title &amp; Description →
+          </Link>
+          <Link
+            to="/tools/tags-extractor/"
+            className="px-3.5 py-2 rounded-lg bg-[#1C202A] border border-[#292E39] hover:border-[#2878FF] text-white transition-colors"
+          >
+            Tags Extractor →
+          </Link>
+        </div>
+      </section>
+
+      <ToolFaqList
+        heading="YouTube Transcript Summarizer FAQs"
+        faqs={TRANSCRIPT_SUMMARIZER_FAQS}
+      />
     </div>
   );
 };

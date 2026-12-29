@@ -1,10 +1,18 @@
 import { TOOLS_REGISTRY } from './tools.ts';
-import { VIDFORGE_FAQS } from './faqs.ts';
+import {
+  FaqItem,
+  TAGS_EXTRACTOR_FAQS,
+  THUMBNAIL_DOWNLOADER_FAQS,
+  TITLE_DESCRIPTION_FAQS,
+  TRANSCRIPT_GENERATOR_FAQS,
+  TRANSCRIPT_SUMMARIZER_FAQS,
+  VIDFORGE_FAQS,
+} from './faqs.ts';
 
 export const SITE_NAME = 'VidForge';
 export const DEFAULT_SITE_URL = 'https://vidforgehq.netlify.app';
 export const SITE_DEFAULT_DESCRIPTION =
-  'Free browser-based YouTube creator toolkit for transcripts, HD thumbnails, tags, titles, descriptions, and summaries. No account required.';
+  'Free YouTube creator toolkit for word-for-word transcripts, verified 1280×720 thumbnails, SEO tags, 10 title angles, and summaries. No account required.';
 
 export interface RouteSeoEntry {
   path: string;
@@ -55,15 +63,30 @@ export function buildAbsoluteUrl(siteUrl: string, path: string): string | undefi
   return `${siteUrl}${ensureTrailingSlashPath(path)}`;
 }
 
+function buildFaqSchemaNode(faqs: FaqItem[], pageUrl?: string): Record<string, unknown> {
+  return {
+    '@type': 'FAQPage',
+    ...(pageUrl ? { url: pageUrl } : {}),
+    mainEntity: faqs.map((faq) => ({
+      '@type': 'Question',
+      name: faq.q,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: faq.a,
+      },
+    })),
+  };
+}
+
 function buildToolAppSchema(
   siteUrl: string,
   path: string,
   name: string,
-  description: string
+  description: string,
+  faqs?: FaqItem[]
 ): Record<string, unknown> {
   const url = buildAbsoluteUrl(siteUrl, path);
-  return {
-    '@context': 'https://schema.org',
+  const webAppNode: Record<string, unknown> = {
     '@type': 'WebApplication',
     name,
     description,
@@ -71,12 +94,29 @@ function buildToolAppSchema(
     operatingSystem: 'Any',
     browserRequirements: 'Requires JavaScript',
     isAccessibleForFree: true,
+    offers: {
+      '@type': 'Offer',
+      price: '0',
+      priceCurrency: 'USD',
+    },
     ...(url ? { url } : {}),
     isPartOf: {
       '@type': 'WebSite',
       name: SITE_NAME,
       ...(siteUrl ? { url: `${siteUrl}/` } : {}),
     },
+  };
+
+  if (faqs && faqs.length > 0) {
+    return {
+      '@context': 'https://schema.org',
+      '@graph': [webAppNode, buildFaqSchemaNode(faqs, url)],
+    };
+  }
+
+  return {
+    '@context': 'https://schema.org',
+    ...webAppNode,
   };
 }
 
@@ -107,6 +147,11 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
             operatingSystem: 'Any',
             browserRequirements: 'Requires JavaScript',
             isAccessibleForFree: true,
+            offers: {
+              '@type': 'Offer',
+              price: '0',
+              priceCurrency: 'USD',
+            },
             ...(homeUrl ? { url: homeUrl } : {}),
           },
         ],
@@ -115,9 +160,9 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
   },
   {
     path: '/tools',
-    title: 'All YouTube Creator Tools | VidForge',
+    title: 'All YouTube Creator Tools — Extract & Optimize | VidForge',
     description:
-      "Browse VidForge's browser-based YouTube utilities for transcripts, thumbnails, tags, title drafting, and transcript summaries—free with no sign-up.",
+      'Compare and launch VidForge’s 5 free YouTube utilities across Extractors, Optimization, and Generation: transcripts, thumbnails, tags, titles, and summaries.',
     robots: 'index,follow',
     indexable: true,
     ogType: 'website',
@@ -128,7 +173,7 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
         '@type': 'CollectionPage',
         name: 'All YouTube Creator Tools',
         description:
-          "Browse VidForge's browser-based YouTube utilities for transcripts, thumbnails, tags, title drafting, and transcript summaries.",
+          'Compare and launch VidForge’s 5 free YouTube utilities across Extractors, Optimization, and Generation.',
         ...(pageUrl ? { url: pageUrl } : {}),
         isPartOf: {
           '@type': 'WebSite',
@@ -152,9 +197,9 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
   },
   {
     path: '/tools/transcript-generator',
-    title: 'YouTube Transcript Generator | VidForge',
+    title: 'YouTube Transcript Generator (TXT, SRT, VTT) | VidForge',
     description:
-      'Generate word-for-word timestamped transcripts from public YouTube videos, search spoken phrases, and export clean TXT, SRT, or VTT files.',
+      'Transcribe spoken words from public YouTube videos and Shorts with [mm:ss] timestamps. Search spoken phrases, copy text, or export TXT, SRT, and VTT files free.',
     robots: 'index,follow',
     indexable: true,
     ogType: 'website',
@@ -163,14 +208,15 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
         siteUrl,
         '/tools/transcript-generator',
         'VidForge YouTube Transcript Generator',
-        'Generate word-for-word timestamped transcripts from public YouTube videos, search spoken phrases, and export clean TXT, SRT, or VTT files.'
+        'Transcribe spoken words from public YouTube videos and Shorts with [mm:ss] timestamps, search spoken phrases, and export clean TXT, SRT, or VTT files.',
+        TRANSCRIPT_GENERATOR_FAQS
       ),
   },
   {
     path: '/tools/thumbnail-downloader',
-    title: 'YouTube Thumbnail Downloader (HD MaxRes) | VidForge',
+    title: 'YouTube Thumbnail Downloader (Verified 1280×720) | VidForge',
     description:
-      'Preview and download public YouTube video thumbnails across MaxRes HD, SD, HQ, and MQ resolutions directly from any video URL or ID.',
+      'Preview and download real YouTube thumbnails in MaxRes (1280×720), SD, HQ, and MQ. Verifies actual JPEG dimensions and filters 120×90 placeholders.',
     robots: 'index,follow',
     indexable: true,
     ogType: 'website',
@@ -179,14 +225,15 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
         siteUrl,
         '/tools/thumbnail-downloader',
         'VidForge YouTube Thumbnail Downloader',
-        'Preview and download public YouTube video thumbnails across MaxRes HD, SD, HQ, and MQ resolutions directly from any video URL or ID.'
+        'Preview and download public YouTube video thumbnails across MaxRes (1280×720), SD, HQ, and MQ after verifying real dimensions and filtering 120×90 placeholders.',
+        THUMBNAIL_DOWNLOADER_FAQS
       ),
   },
   {
     path: '/tools/tags-extractor',
-    title: 'YouTube Tags Extractor & Generator | VidForge',
+    title: 'YouTube Tags Extractor & 500-Char Generator | VidForge',
     description:
-      'Extract real public tags from YouTube video URLs or generate AI-powered SEO tag suggestions from your video topic with one-click copy.',
+      'Extract public tags and video metadata from YouTube URLs or generate Primary, Supporting, and Long-tail SEO tags inside YouTube Studio’s 500-character budget.',
     robots: 'index,follow',
     indexable: true,
     ogType: 'website',
@@ -195,14 +242,15 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
         siteUrl,
         '/tools/tags-extractor',
         'VidForge Tags Extractor & Generator',
-        'Extract real public tags from YouTube video URLs or generate AI-powered SEO tag suggestions from your video topic with one-click copy.'
+        'Extract real public tags from YouTube video URLs or generate categorized SEO tag suggestions within YouTube Studio’s 500-character limit.',
+        TAGS_EXTRACTOR_FAQS
       ),
   },
   {
     path: '/tools/title-description-generator',
-    title: 'YouTube Title & Description Generator | VidForge',
+    title: 'YouTube Title & Description Generator (10 Angles) | VidForge',
     description:
-      'Generate strategy-backed YouTube video titles, structured descriptions, and hashtags tailored to your topic, target audience, and tone.',
+      'Generate 10 strategy-backed YouTube title options with character counts, grounded descriptions, and hashtags tailored to your topic, summary, and audience.',
     robots: 'index,follow',
     indexable: true,
     ogType: 'website',
@@ -211,14 +259,15 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
         siteUrl,
         '/tools/title-description-generator',
         'VidForge Title & Description Generator',
-        'Generate strategy-backed YouTube video titles, structured descriptions, and hashtags tailored to your topic, target audience, and tone.'
+        'Generate 10 strategy-backed YouTube video titles with character counts, grounded descriptions, and hashtags tailored to your topic, target audience, and tone.',
+        TITLE_DESCRIPTION_FAQS
       ),
   },
   {
     path: '/tools/transcript-summarizer',
-    title: 'YouTube Transcript Summarizer | VidForge',
+    title: 'YouTube Transcript Summarizer — 5 Modes | VidForge',
     description:
-      'Summarize video transcripts into structured key points, short summaries, detailed sections, takeaways, and chapter outlines.',
+      'Turn transcripts up to 48,000 characters into Key Points, Short TL;DR, Detailed sections, Takeaways, and Chapters in one pass with TXT export.',
     robots: 'index,follow',
     indexable: true,
     ogType: 'website',
@@ -227,14 +276,15 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
         siteUrl,
         '/tools/transcript-summarizer',
         'VidForge Transcript Summarizer',
-        'Summarize video transcripts into structured key points, short summaries, detailed sections, takeaways, and chapter outlines.'
+        'Summarize transcripts up to 48,000 characters into Key Points, Short summaries, Detailed sections, Takeaways, and Chapters in one pass.',
+        TRANSCRIPT_SUMMARIZER_FAQS
       ),
   },
   {
     path: '/about',
-    title: 'About VidForge — Independent Creator Tools',
+    title: 'About VidForge — Account-Free YouTube Creator Tools',
     description:
-      'Learn why VidForge is built as a fast, dark-mode-first browser suite for YouTube creators with local storage privacy and no account walls.',
+      'Learn how VidForge delivers 5 fast, account-free YouTube creator utilities with local browser shortcuts and stateless server-side processing.',
     robots: 'index,follow',
     indexable: true,
     ogType: 'website',
@@ -245,7 +295,7 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
         '@type': 'AboutPage',
         name: 'About VidForge',
         description:
-          'Learn why VidForge is built as a fast, dark-mode-first browser suite for YouTube creators with local storage privacy and no account walls.',
+          'Learn how VidForge delivers 5 fast, account-free YouTube creator utilities with local browser shortcuts and stateless server-side processing.',
         ...(pageUrl ? { url: pageUrl } : {}),
         isPartOf: {
           '@type': 'WebSite',
@@ -257,9 +307,9 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
   },
   {
     path: '/help',
-    title: 'Help & FAQ — VidForge Creator Tools',
+    title: 'Help & FAQ — Transcripts, Thumbnails & Tags | VidForge',
     description:
-      'Find clear answers about transcript subtitle exports, YouTube thumbnail resolutions, local browser storage, and using VidForge tools.',
+      'Get clear answers on YouTube transcript exports (TXT, SRT, VTT), 1280×720 thumbnail checks, 500-char tags, 48,000-char summaries, and privacy.',
     robots: 'index,follow',
     indexable: true,
     ogType: 'website',
@@ -285,7 +335,7 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
     path: '/privacy',
     title: 'Privacy Policy & Legal Notices | VidForge',
     description:
-      'Read how VidForge handles browser local storage, personal data, YouTube trademarks, and responsible usage across all creator tools.',
+      'Read how VidForge handles browser localStorage, stateless API processing, zero user accounts, YouTube trademarks, and responsible usage.',
     robots: 'index,follow',
     indexable: true,
     ogType: 'website',
@@ -296,7 +346,7 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
         '@type': 'WebPage',
         name: 'Privacy Policy & Legal Notices',
         description:
-          'Read how VidForge handles browser local storage, personal data, YouTube trademarks, and responsible usage across all creator tools.',
+          'Read how VidForge handles browser localStorage, stateless API processing, zero user accounts, YouTube trademarks, and responsible usage.',
         ...(pageUrl ? { url: pageUrl } : {}),
         isPartOf: {
           '@type': 'WebSite',

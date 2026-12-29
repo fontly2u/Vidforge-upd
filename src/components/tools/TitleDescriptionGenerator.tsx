@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ViewState } from '../../types/index.ts';
 import { sanitizeUserFacingError } from '../../utils/sanitizeMessage.ts';
+import { TITLE_DESCRIPTION_FAQS } from '../../data/faqs.ts';
+import { ToolFaqList } from './ToolFaqList.tsx';
 
 interface TitleDescriptionGeneratorProps {
   onNavigate?: (view: ViewState) => void;
@@ -508,6 +510,71 @@ export const TitleDescriptionGenerator: React.FC<TitleDescriptionGeneratorProps>
           </div>
         </section>
       </div>
+
+      {/* 4. Title Strategy Guide, Grounded Descriptions & Workflow */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-[#292E39]">
+        <div className="bg-[#171A22] border border-[#292E39] rounded-xl p-6 flex flex-col gap-3">
+          <h2 className="text-base font-semibold text-white">
+            10 Title Strategies &amp; Character Length Guide
+          </h2>
+          <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
+            Every generation analyzes your subject, viewer search intent, and positioning angle before drafting 10 distinct options—including <strong className="text-white">Curiosity</strong>, <strong className="text-white">Educational Value</strong>, <strong className="text-white">Problem &amp; Solution</strong>, <strong className="text-white">Comparison</strong>, <strong className="text-white">Practical Tutorial</strong>, and <strong className="text-white">Search-Focused</strong>. Watch the live character counter to keep key words visible before mobile truncation (~55–65 characters).
+          </p>
+        </div>
+
+        <div className="bg-[#171A22] border border-[#292E39] rounded-xl p-6 flex flex-col gap-3">
+          <h2 className="text-base font-semibold text-white">
+            Grounded Descriptions Without Invented Links
+          </h2>
+          <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
+            Your generated description and 3–8 hashtags reflect only the topic, summary, keywords, and timestamps you supply—never fabricated sponsor links or chapter timecodes. Tip: paste key takeaways or chapters from{' '}
+            <Link to="/tools/transcript-summarizer/" className="text-[#568DFF] hover:underline">
+              Transcript Summarizer
+            </Link>{' '}
+            into the summary field when optimizing an existing upload.
+          </p>
+        </div>
+      </section>
+
+      <section className="bg-[#171A22] border border-[#292E39] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-sm sm:text-base font-semibold text-white">Explore Connected Packaging Tools</h2>
+          <p className="text-xs text-[#A1A7B3]">
+            Extract reference transcripts, generate matching Studio tags, or verify thumbnail clarity.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold">
+          <Link
+            to="/tools/transcript-generator/"
+            className="px-3.5 py-2 rounded-lg bg-[#1C202A] border border-[#292E39] hover:border-[#2878FF] text-white transition-colors"
+          >
+            Transcript Generator →
+          </Link>
+          <Link
+            to="/tools/transcript-summarizer/"
+            className="px-3.5 py-2 rounded-lg bg-[#1C202A] border border-[#292E39] hover:border-[#2878FF] text-white transition-colors"
+          >
+            Transcript Summarizer →
+          </Link>
+          <Link
+            to="/tools/tags-extractor/"
+            className="px-3.5 py-2 rounded-lg bg-[#1C202A] border border-[#292E39] hover:border-[#2878FF] text-white transition-colors"
+          >
+            Tags Extractor →
+          </Link>
+          <Link
+            to="/tools/thumbnail-downloader/"
+            className="px-3.5 py-2 rounded-lg bg-[#1C202A] border border-[#292E39] hover:border-[#2878FF] text-white transition-colors"
+          >
+            Thumbnail Downloader →
+          </Link>
+        </div>
+      </section>
+
+      <ToolFaqList
+        heading="Title & Description Generator FAQs"
+        faqs={TITLE_DESCRIPTION_FAQS}
+      />
     </div>
   );
 };

@@ -10,6 +10,8 @@ import {
   ParsedTranscriptCue,
 } from '../../utils/transcriptParser.ts';
 import { sanitizeUserFacingError } from '../../utils/sanitizeMessage.ts';
+import { TRANSCRIPT_GENERATOR_FAQS } from '../../data/faqs.ts';
+import { ToolFaqList } from './ToolFaqList.tsx';
 
 interface TranscriptGeneratorProps {
   initialUrl?: string;
@@ -787,6 +789,12 @@ export const TranscriptGenerator: React.FC<TranscriptGeneratorProps> = ({
               <span>Send to Transcript Summarizer</span>
               <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
             </button>
+            <Link
+              to="/tools/transcript-summarizer/"
+              className="text-xs font-medium text-[#568DFF] hover:text-white transition-colors pt-1 w-fit"
+            >
+              Or open Transcript Summarizer directly →
+            </Link>
           </div>
 
           {/* Retrieved Transcript Details */}
@@ -833,30 +841,66 @@ export const TranscriptGenerator: React.FC<TranscriptGeneratorProps> = ({
         </aside>
       </section>
 
-      {/* 5. How it Works & Word-for-Word Transcription */}
+      {/* 5. How it Works, URL Rules & Connected Workflow */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-[#292E39]">
         <div className="bg-[#171A22] border border-[#292E39] rounded-xl p-6 flex flex-col gap-3">
           <h2 className="text-base font-semibold text-white flex items-center gap-2">
             <span className="material-symbols-outlined text-[#2878FF] text-[20px]">help</span>
-            <span>How to use this tool</span>
+            <span>Supported URLs &amp; How to Use</span>
           </h2>
           <ol className="list-decimal list-inside flex flex-col gap-2 text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
-            <li>Paste a public YouTube link (watch, youtu.be, shorts, or embed).</li>
-            <li>Click <strong className="text-white">Get Transcript</strong> to generate a word-for-word spoken transcript.</li>
-            <li>Copy the text, export TXT/SRT/VTT, or click <strong className="text-white">Send to Transcript Summarizer</strong>.</li>
+            <li>
+              Paste a full public YouTube URL (<span className="font-mono text-white">watch</span>, <span className="font-mono text-white">youtu.be</span>, <span className="font-mono text-white">shorts</span>, <span className="font-mono text-white">embed</span>, or <span className="font-mono text-white">live</span>). Bare 11-character video IDs are not accepted here.
+            </li>
+            <li>Click <strong className="text-white">Get Transcript</strong> to stream a word-for-word spoken transcript with <span className="font-mono text-white">[mm:ss]</span> timecodes.</li>
+            <li>Search phrases, toggle timestamps, export <strong className="text-white">TXT / SRT / VTT</strong>, or hand off directly to <strong className="text-white">Transcript Summarizer</strong>.</li>
           </ol>
         </div>
 
         <div className="bg-[#171A22] border border-[#292E39] rounded-xl p-6 flex flex-col gap-3">
           <h2 className="text-base font-semibold text-white flex items-center gap-2">
             <span className="material-symbols-outlined text-[#25C685] text-[20px]">verified</span>
-            <span>Word-for-word spoken transcription</span>
+            <span>Export Formats &amp; Honest Limitations</span>
           </h2>
           <p className="text-xs sm:text-sm text-[#A1A7B3] leading-relaxed">
-            VidForge transcribes spoken dialogue word for word with [mm:ss] timestamps directly from public YouTube videos. No summaries or extra commentary are inserted.
+            VidForge transcribes spoken dialogue verbatim without adding summaries or inventing timecodes. <strong className="text-white">TXT</strong> exports plain text (with or without timestamps), while <strong className="text-white">SRT</strong> and <strong className="text-white">VTT</strong> generate subtitle cue files whenever timestamps are returned. Private, age-restricted, deleted, or purely instrumental videos cannot be transcribed.
           </p>
         </div>
       </section>
+
+      <section className="bg-[#171A22] border border-[#292E39] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-sm sm:text-base font-semibold text-white">Continue Your YouTube Workflow</h2>
+          <p className="text-xs text-[#A1A7B3]">
+            Turn your transcript into structured takeaways, video titles, or search tags.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold">
+          <Link
+            to="/tools/transcript-summarizer/"
+            className="px-3.5 py-2 rounded-lg bg-[#1C202A] border border-[#292E39] hover:border-[#2878FF] text-white transition-colors"
+          >
+            Transcript Summarizer →
+          </Link>
+          <Link
+            to="/tools/title-description-generator/"
+            className="px-3.5 py-2 rounded-lg bg-[#1C202A] border border-[#292E39] hover:border-[#2878FF] text-white transition-colors"
+          >
+            Title &amp; Description →
+          </Link>
+          <Link
+            to="/tools/tags-extractor/"
+            className="px-3.5 py-2 rounded-lg bg-[#1C202A] border border-[#292E39] hover:border-[#2878FF] text-white transition-colors"
+          >
+            Tags Extractor →
+          </Link>
+        </div>
+      </section>
+
+      <ToolFaqList
+        heading="YouTube Transcript Generator FAQs"
+        faqs={TRANSCRIPT_GENERATOR_FAQS}
+      />
     </div>
   );
 };

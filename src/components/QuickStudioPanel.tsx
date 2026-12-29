@@ -23,11 +23,11 @@ export const QuickStudioPanel: React.FC<QuickStudioPanelProps> = ({
             </div>
 
             <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-extrabold text-white tracking-tight leading-[1.15] font-display">
-              Everything You Need to Create Better YouTube Content.
+              Free YouTube Creator Tools Built for Speed &amp; Clarity.
             </h1>
 
             <p className="text-base sm:text-lg text-[#A1A7B3] max-w-2xl leading-relaxed">
-              Free, fast browser tools to extract timestamped transcripts, download HD thumbnails, research tags, and draft stronger titles—without sign-ups or clutter.
+              Generate word-for-word transcripts, verify real HD thumbnails, inspect video tags, summarize long transcripts, and draft stronger titles—without sign-ups or clutter.
             </p>
 
             {/* Quick Search & Exploration Buttons */}
