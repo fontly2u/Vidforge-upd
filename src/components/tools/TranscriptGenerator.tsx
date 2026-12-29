@@ -433,7 +433,7 @@ export const TranscriptGenerator: React.FC<TranscriptGeneratorProps> = ({
           Home
         </Link>
         <span>/</span>
-        <Link to="/tools" className="hover:text-white cursor-pointer transition-colors">
+        <Link to="/tools/" className="hover:text-white cursor-pointer transition-colors">
           YouTube Tools
         </Link>
         <span>/</span>

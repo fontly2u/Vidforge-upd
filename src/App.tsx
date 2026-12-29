@@ -118,7 +118,7 @@ export const App: React.FC = () => {
     setSharedHandoverUrl(trimmedUrl);
     if (trimmedUrl) setSharedUrl(trimmedUrl);
     setSharedTranscriptVersion((v) => v + 1);
-    navigate('/tools/transcript-summarizer');
+    navigate('/tools/transcript-summarizer/');
   };
 
   const homeElement = (
@@ -153,7 +153,7 @@ export const App: React.FC = () => {
             </p>
           </div>
           <Link
-            to="/tools"
+            to="/tools/"
             className="text-xs sm:text-sm font-semibold text-[#568DFF] hover:text-white transition-colors self-start sm:self-end"
           >
             View all categories →
@@ -255,7 +255,7 @@ export const App: React.FC = () => {
 
                   <footer className="pt-3.5 border-t border-[#292E39]">
                     <Link
-                      to="/tools"
+                      to="/tools/"
                       className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#A1A7B3] hover:text-white transition-colors"
                     >
                       <span>Explore Directory</span>
@@ -489,7 +489,7 @@ export const App: React.FC = () => {
 
           <Route
             path="/tools/title-description"
-            element={<Navigate to="/tools/title-description-generator" replace />}
+            element={<Navigate to="/tools/title-description-generator/" replace />}
           />
 
           <Route

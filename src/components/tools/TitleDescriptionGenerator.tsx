@@ -177,7 +177,7 @@ export const TitleDescriptionGenerator: React.FC<TitleDescriptionGeneratorProps>
           Home
         </Link>
         <span>/</span>
-        <Link to="/tools" className="hover:text-white cursor-pointer transition-colors">
+        <Link to="/tools/" className="hover:text-white cursor-pointer transition-colors">
           YouTube Tools
         </Link>
         <span>/</span>
@@ -500,7 +500,7 @@ export const TitleDescriptionGenerator: React.FC<TitleDescriptionGeneratorProps>
               <p className="text-sm text-white">Need matching search tags for this video?</p>
             </div>
             <Link
-              to="/tools/tags-extractor"
+              to="/tools/tags-extractor/"
               className="px-4 py-2 rounded-lg bg-[#1C202A] hover:bg-[#222734] border border-[#292E39] text-xs font-semibold text-white whitespace-nowrap cursor-pointer transition-colors inline-block"
             >
               Open Tags Generator →

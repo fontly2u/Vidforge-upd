@@ -26,11 +26,12 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onOpenSearch]);
 
-  const isHome = location.pathname === '/';
-  const isAllTools = location.pathname === '/tools';
-  const isAbout = location.pathname === '/about';
-  const isHelp = location.pathname === '/help';
-  const isYoutubeTool = location.pathname.startsWith('/tools/');
+  const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
+  const isHome = normalizedPath === '/';
+  const isAllTools = normalizedPath === '/tools';
+  const isAbout = normalizedPath === '/about';
+  const isHelp = normalizedPath === '/help';
+  const isYoutubeTool = normalizedPath.startsWith('/tools/');
 
   return (
     <>
@@ -55,7 +56,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch }) => {
               </Link>
 
               <Link
-                to="/tools"
+                to="/tools/"
                 className={`font-semibold text-sm py-5 whitespace-nowrap transition-colors border-b-2 ${
                   isAllTools
                     ? 'text-white border-[#2878FF]'
@@ -91,7 +92,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch }) => {
                         to={tool.path}
                         onClick={() => setYoutubeDropdownOpen(false)}
                         className={`w-full text-left px-4 py-2.5 hover:bg-[#222734] transition-colors flex items-center gap-3 ${
-                          location.pathname === tool.path ? 'text-[#2878FF] bg-[#222734]/50' : 'text-white'
+                          normalizedPath === tool.path.replace(/\/+$/, '') ? 'text-[#2878FF] bg-[#222734]/50' : 'text-white'
                         }`}
                       >
                         <span className="material-symbols-outlined text-[18px] text-[#2878FF]">
@@ -107,7 +108,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch }) => {
               </div>
 
               <Link
-                to="/about"
+                to="/about/"
                 className={`font-semibold text-sm py-5 whitespace-nowrap transition-colors border-b-2 ${
                   isAbout
                     ? 'text-white border-[#2878FF]'
@@ -118,7 +119,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch }) => {
               </Link>
 
               <Link
-                to="/help"
+                to="/help/"
                 className={`font-semibold text-sm py-5 whitespace-nowrap transition-colors border-b-2 ${
                   isHelp
                     ? 'text-white border-[#2878FF]'
@@ -216,7 +217,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch }) => {
                 </Link>
 
                 <Link
-                  to="/tools"
+                  to="/tools/"
                   onClick={() => setMobileMenuOpen(false)}
                   className={`min-h-[44px] px-4 rounded-lg font-semibold text-sm flex items-center justify-between ${
                     isAllTools
@@ -229,7 +230,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch }) => {
                 </Link>
 
                 <Link
-                  to="/about"
+                  to="/about/"
                   onClick={() => setMobileMenuOpen(false)}
                   className={`min-h-[44px] px-4 rounded-lg font-semibold text-sm flex items-center justify-between ${
                     isAbout
@@ -242,7 +243,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch }) => {
                 </Link>
 
                 <Link
-                  to="/help"
+                  to="/help/"
                   onClick={() => setMobileMenuOpen(false)}
                   className={`min-h-[44px] px-4 rounded-lg font-semibold text-sm flex items-center justify-between ${
                     isHelp
@@ -266,7 +267,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch }) => {
                     to={tool.path}
                     onClick={() => setMobileMenuOpen(false)}
                     className={`py-2.5 px-3 text-left font-medium text-sm flex items-center gap-3 rounded-lg hover:bg-[#1C202A] transition-colors ${
-                      location.pathname === tool.path ? 'text-[#2878FF] font-semibold bg-[#1C202A]/60' : 'text-white'
+                      normalizedPath === tool.path.replace(/\/+$/, '') ? 'text-[#2878FF] font-semibold bg-[#1C202A]/60' : 'text-white'
                     }`}
                   >
                     <span className="material-symbols-outlined text-[18px] text-[#2878FF]">

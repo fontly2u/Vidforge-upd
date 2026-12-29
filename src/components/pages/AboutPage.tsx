@@ -61,7 +61,7 @@ export const AboutPage: React.FC = () => {
           </p>
         </div>
         <Link
-          to="/help"
+          to="/help/"
           className="px-5 py-2.5 rounded-lg bg-[#2878FF] hover:bg-[#568DFF] text-[#0B0D12] font-semibold text-sm whitespace-nowrap transition-colors inline-block"
         >
           View Help &amp; FAQs →

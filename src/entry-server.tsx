@@ -8,6 +8,7 @@ export {
   INDEXABLE_ROUTES,
   SEARCH_SEO,
   NOT_FOUND_SEO,
+  buildAbsoluteUrl,
   getSeoForPath,
   normalizeSiteUrl,
   renderHeadTags,

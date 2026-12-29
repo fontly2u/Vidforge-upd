@@ -43,9 +43,16 @@ export function getConfiguredSiteUrl(): string {
   return normalizeSiteUrl(envUrl) || DEFAULT_SITE_URL;
 }
 
-function buildAbsoluteUrl(siteUrl: string, path: string): string | undefined {
+export function ensureTrailingSlashPath(path: string): string {
+  const clean = path.trim().replace(/\/+$/, '');
+  if (!clean || clean === '/') return '/';
+  const withLeading = clean.startsWith('/') ? clean : `/${clean}`;
+  return `${withLeading}/`;
+}
+
+export function buildAbsoluteUrl(siteUrl: string, path: string): string | undefined {
   if (!siteUrl) return undefined;
-  return path === '/' ? `${siteUrl}/` : `${siteUrl}${path}`;
+  return `${siteUrl}${ensureTrailingSlashPath(path)}`;
 }
 
 function buildToolAppSchema(

@@ -47,7 +47,7 @@ export const HelpFaqPage: React.FC = () => {
           <p className="text-xs text-[#A1A7B3]">Explore our suite of free browser creator utilities.</p>
         </div>
         <Link
-          to="/tools"
+          to="/tools/"
           className="px-5 py-2.5 rounded-lg bg-[#FF4545] hover:bg-[#FF5450] text-[#0B0D12] font-semibold text-sm whitespace-nowrap cursor-pointer transition-colors"
         >
           Explore All Tools →

@@ -28,7 +28,7 @@ export const NotFoundPage: React.FC = () => {
           <span>Back to Homepage</span>
         </Link>
         <Link
-          to="/tools"
+          to="/tools/"
           className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-lg bg-[#1C202A] hover:bg-[#222734] border border-[#292E39] text-white font-semibold text-sm transition-colors"
         >
           <span>Explore All Tools</span>

@@ -8,7 +8,7 @@ export const TOOLS_REGISTRY: CreatorTool[] = [
     description: 'Extract timestamped transcripts from public YouTube videos in TXT, SRT, and VTT formats.',
     category: 'Extractors',
     icon: 'subtitles',
-    path: '/tools/transcript-generator',
+    path: '/tools/transcript-generator/',
     badge: 'Popular',
     popular: true,
   },
@@ -19,7 +19,7 @@ export const TOOLS_REGISTRY: CreatorTool[] = [
     description: 'Preview and download high-resolution video thumbnails up to 1080p MaxRes quality.',
     category: 'Extractors',
     icon: 'image',
-    path: '/tools/thumbnail-downloader',
+    path: '/tools/thumbnail-downloader/',
     badge: 'Fast',
     popular: true,
   },
@@ -30,7 +30,7 @@ export const TOOLS_REGISTRY: CreatorTool[] = [
     description: 'Extract public video tags from existing URLs or generate optimized SEO tag suggestions.',
     category: 'Optimization',
     icon: 'sell',
-    path: '/tools/tags-extractor',
+    path: '/tools/tags-extractor/',
     badge: 'Dual Mode',
     popular: true,
   },
@@ -41,7 +41,7 @@ export const TOOLS_REGISTRY: CreatorTool[] = [
     description: 'Draft high-CTR video title angles, structured descriptions with timestamps, and hashtags.',
     category: 'Generation',
     icon: 'edit_note',
-    path: '/tools/title-description-generator',
+    path: '/tools/title-description-generator/',
     badge: 'AI Assisted',
     popular: true,
   },
@@ -52,7 +52,7 @@ export const TOOLS_REGISTRY: CreatorTool[] = [
     description: 'Condense lengthy transcripts into bulleted key points, core takeaways, or video chapters.',
     category: 'Optimization',
     icon: 'auto_stories',
-    path: '/tools/transcript-summarizer',
+    path: '/tools/transcript-summarizer/',
     badge: 'Creator Favorite',
     popular: true,
   },
@@ -60,12 +60,14 @@ export const TOOLS_REGISTRY: CreatorTool[] = [
 
 export function getToolPath(id: ToolId): string {
   const tool = TOOLS_REGISTRY.find((t) => t.id === id);
-  return tool ? tool.path : '/tools';
+  return tool ? tool.path : '/tools/';
 }
 
 export function getToolByPath(path: string): CreatorTool | undefined {
-  const normalized = path.replace(/\/$/, '');
+  const normalized = path.replace(/\/+$/, '');
   return TOOLS_REGISTRY.find(
-    (t) => t.path === normalized || (t.id === 'title-description' && normalized === '/tools/title-description')
+    (t) =>
+      t.path.replace(/\/+$/, '') === normalized ||
+      (t.id === 'title-description' && normalized === '/tools/title-description')
   );
 }

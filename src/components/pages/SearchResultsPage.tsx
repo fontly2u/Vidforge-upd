@@ -91,7 +91,7 @@ export const SearchResultsPage: React.FC = () => {
 
           {cleanQuery && (
             <Link
-              to="/tools"
+              to="/tools/"
               className="text-xs font-semibold text-[#A1A7B3] hover:text-white whitespace-nowrap"
             >
               Clear search ×
@@ -161,7 +161,7 @@ export const SearchResultsPage: React.FC = () => {
             </p>
           </div>
           <Link
-            to="/tools"
+            to="/tools/"
             className="px-5 py-2.5 rounded-lg bg-[#2878FF] hover:bg-[#568DFF] text-[#0B0D12] text-xs font-semibold transition-colors"
           >
             Browse All 5 Tools

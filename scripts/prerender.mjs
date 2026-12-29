@@ -23,7 +23,8 @@ function buildSitemapXml(routes, siteUrl) {
   const lastmod = new Date().toISOString().slice(0, 10);
   const urls = routes
     .map((route) => {
-      const loc = route.path === '/' ? `${siteUrl}/` : `${siteUrl}${route.path}`;
+      const cleanPath = route.path.replace(/\/+$/, '');
+      const loc = !cleanPath || cleanPath === '/' ? `${siteUrl}/` : `${siteUrl}${cleanPath}/`;
       return `  <url>\n    <loc>${escapeXml(loc)}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>`;
     })
     .join('\n');

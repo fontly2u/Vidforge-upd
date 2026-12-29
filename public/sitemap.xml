@@ -4,30 +4,30 @@
     <loc>https://vidforgehq.netlify.app/</loc>
   </url>
   <url>
-    <loc>https://vidforgehq.netlify.app/tools</loc>
+    <loc>https://vidforgehq.netlify.app/tools/</loc>
   </url>
   <url>
-    <loc>https://vidforgehq.netlify.app/tools/transcript-generator</loc>
+    <loc>https://vidforgehq.netlify.app/tools/transcript-generator/</loc>
   </url>
   <url>
-    <loc>https://vidforgehq.netlify.app/tools/thumbnail-downloader</loc>
+    <loc>https://vidforgehq.netlify.app/tools/thumbnail-downloader/</loc>
   </url>
   <url>
-    <loc>https://vidforgehq.netlify.app/tools/tags-extractor</loc>
+    <loc>https://vidforgehq.netlify.app/tools/tags-extractor/</loc>
   </url>
   <url>
-    <loc>https://vidforgehq.netlify.app/tools/title-description-generator</loc>
+    <loc>https://vidforgehq.netlify.app/tools/title-description-generator/</loc>
   </url>
   <url>
-    <loc>https://vidforgehq.netlify.app/tools/transcript-summarizer</loc>
+    <loc>https://vidforgehq.netlify.app/tools/transcript-summarizer/</loc>
   </url>
   <url>
-    <loc>https://vidforgehq.netlify.app/about</loc>
+    <loc>https://vidforgehq.netlify.app/about/</loc>
   </url>
   <url>
-    <loc>https://vidforgehq.netlify.app/help</loc>
+    <loc>https://vidforgehq.netlify.app/help/</loc>
   </url>
   <url>
-    <loc>https://vidforgehq.netlify.app/privacy</loc>
+    <loc>https://vidforgehq.netlify.app/privacy/</loc>
   </url>
 </urlset>

@@ -226,7 +226,7 @@ export const TranscriptSummarizer: React.FC<TranscriptSummarizerProps> = ({
           Home
         </Link>
         <span>/</span>
-        <Link to="/tools" className="hover:text-white cursor-pointer transition-colors">
+        <Link to="/tools/" className="hover:text-white cursor-pointer transition-colors">
           YouTube Tools
         </Link>
         <span>/</span>
@@ -451,7 +451,7 @@ export const TranscriptSummarizer: React.FC<TranscriptSummarizerProps> = ({
             ) : !currentSummary ? (
               <div className="bg-[#0B0D12] p-5 rounded-lg border border-[#292E39] text-sm text-[#A1A7B3] leading-relaxed">
                 Paste a transcript in the left panel (or send one from{' '}
-                <Link to="/tools/transcript-generator" className="text-[#568DFF] hover:underline">
+                <Link to="/tools/transcript-generator/" className="text-[#568DFF] hover:underline">
                   Transcript Generator
                 </Link>
                 ) and click <strong className="text-white">Summarize Transcript</strong> to generate all five summary modes in one pass.

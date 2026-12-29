@@ -2,9 +2,9 @@ import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   SITE_NAME,
+  buildAbsoluteUrl,
   getConfiguredSiteUrl,
   getSeoForPath,
-  normalizePathname,
 } from '../data/seo.ts';
 
 function upsertMeta(attr: 'name' | 'property', key: string, content: string): void {
@@ -62,13 +62,8 @@ export const SeoHead: React.FC = () => {
   useEffect(() => {
     const entry = getSeoForPath(location.pathname);
     const siteUrl = getConfiguredSiteUrl();
-    const canonicalPath = normalizePathname(location.pathname);
     const canonicalUrl =
-      entry.indexable && siteUrl
-        ? canonicalPath === '/'
-          ? `${siteUrl}/`
-          : `${siteUrl}${entry.path}`
-        : undefined;
+      entry.indexable && siteUrl ? buildAbsoluteUrl(siteUrl, entry.path) : undefined;
 
     document.title = entry.title;
     upsertMeta('name', 'description', entry.description);

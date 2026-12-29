@@ -226,7 +226,7 @@ export const TagsExtractorGenerator: React.FC<TagsExtractorGeneratorProps> = ({
         </Link>
         <span>/</span>
         <Link 
-          to="/tools" 
+          to="/tools/" 
           className="hover:text-white cursor-pointer transition-colors"
         >
           YouTube Tools

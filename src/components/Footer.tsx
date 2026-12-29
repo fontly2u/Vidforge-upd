@@ -24,25 +24,25 @@ export const Footer: React.FC = () => {
               Home
             </Link>
             <Link 
-              to="/tools" 
+              to="/tools/" 
               className="hover:text-white transition-colors"
             >
               All Tools
             </Link>
             <Link 
-              to="/about" 
+              to="/about/" 
               className="hover:text-white transition-colors"
             >
               About
             </Link>
             <Link 
-              to="/help" 
+              to="/help/" 
               className="hover:text-white transition-colors"
             >
               Help &amp; FAQ
             </Link>
             <Link 
-              to="/privacy" 
+              to="/privacy/" 
               className="hover:text-white transition-colors"
             >
               Privacy &amp; Legal
