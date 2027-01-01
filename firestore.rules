@@ -1,0 +1,420 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwner() {
+      return isEmailVerified() && request.auth.token.email == 'fontly2u@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedOwner() || (
+        isEmailVerified() &&
+        exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(data, field, minLen, maxLen) {
+      return (field in data) && data[field] is string && data[field].size() >= minLen && data[field].size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || (data[field] is bool);
+    }
+
+    function isOptionalNumber(data, field) {
+      return !(field in data) || (data[field] is number);
+    }
+
+    function isOptionalList(data, field, maxSize) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function isOptionalMap(data, field) {
+      return !(field in data) || (data[field] is map);
+    }
+
+    function isSlug(val) {
+      return val is string && val.size() >= 1 && val.size() <= 160 && val.matches('^[a-z0-9\\-]+$');
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp;
+    }
+
+    function isValidArticleStatus(val) {
+      return val in ['draft', 'researching', 'in_review', 'approved', 'scheduled', 'published', 'unpublished', 'archived'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidString(data, 'email', 3, 254)
+        && isOptionalString(data, 'displayName', 120)
+        && data.role in ['owner', 'admin', 'editor']
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuthor(data) {
+      return data.keys().hasAll(['name', 'slug', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'slug', 'bio', 'roleTitle', 'avatarUrl', 'websiteUrl', 'createdAt', 'updatedAt'])
+        && isValidString(data, 'name', 1, 120)
+        && isSlug(data.slug)
+        && isOptionalString(data, 'bio', 1000)
+        && isOptionalString(data, 'roleTitle', 120)
+        && isOptionalString(data, 'avatarUrl', 500)
+        && isOptionalString(data, 'websiteUrl', 500)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'slug', 'clusterKey', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'slug', 'description', 'clusterKey', 'createdAt', 'updatedAt'])
+        && isValidString(data, 'name', 1, 80)
+        && isSlug(data.slug)
+        && isOptionalString(data, 'description', 500)
+        && data.clusterKey in ['A', 'B', 'C', 'D', 'E', 'general']
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTag(data) {
+      return data.keys().hasAll(['name', 'slug', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'slug', 'description', 'createdAt', 'updatedAt'])
+        && isValidString(data, 'name', 1, 60)
+        && isSlug(data.slug)
+        && isOptionalString(data, 'description', 300)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasAll(['title', 'slug', 'status', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'title', 'slug', 'excerpt', 'contentMarkdown', 'contentHtml', 'status',
+          'primaryKeyword', 'secondaryKeywords', 'searchIntent', 'clusterKey',
+          'authorSlug', 'authorName', 'categorySlug', 'categoryName',
+          'tagSlugs', 'recommendedToolIds', 'relatedArticleSlugs',
+          'featuredImageUrl', 'featuredImageAlt', 'featuredImageCaption',
+          'faqs', 'sources', 'seoTitle', 'metaDescription', 'canonicalUrl',
+          'ogTitle', 'ogDescription', 'ogImageUrl', 'noindex', 'faqSchemaEligible',
+          'readingTimeMinutes', 'wordCount', 'version', 'aiGenerated',
+          'humanApprovedBy', 'humanApprovedAt', 'scheduledAt', 'publishedAt',
+          'qualityAudit', 'duplicateCheck', 'duplicateOverride',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data, 'title', 1, 200)
+        && isSlug(data.slug)
+        && isOptionalString(data, 'excerpt', 600)
+        && isOptionalString(data, 'contentMarkdown', 180000)
+        && isOptionalString(data, 'contentHtml', 240000)
+        && isValidArticleStatus(data.status)
+        && isOptionalString(data, 'primaryKeyword', 120)
+        && isOptionalList(data, 'secondaryKeywords', 25)
+        && isOptionalString(data, 'searchIntent', 40)
+        && isOptionalString(data, 'clusterKey', 20)
+        && isOptionalString(data, 'authorSlug', 120)
+        && isOptionalString(data, 'authorName', 120)
+        && isOptionalString(data, 'categorySlug', 100)
+        && isOptionalString(data, 'categoryName', 80)
+        && isOptionalList(data, 'tagSlugs', 20)
+        && isOptionalList(data, 'recommendedToolIds', 10)
+        && isOptionalList(data, 'relatedArticleSlugs', 12)
+        && isOptionalString(data, 'featuredImageUrl', 500)
+        && isOptionalString(data, 'featuredImageAlt', 300)
+        && isOptionalString(data, 'featuredImageCaption', 300)
+        && isOptionalList(data, 'faqs', 25)
+        && isOptionalList(data, 'sources', 40)
+        && isOptionalString(data, 'seoTitle', 120)
+        && isOptionalString(data, 'metaDescription', 320)
+        && isOptionalString(data, 'canonicalUrl', 500)
+        && isOptionalString(data, 'ogTitle', 120)
+        && isOptionalString(data, 'ogDescription', 320)
+        && isOptionalString(data, 'ogImageUrl', 500)
+        && isOptionalBool(data, 'noindex')
+        && isOptionalBool(data, 'faqSchemaEligible')
+        && isOptionalNumber(data, 'readingTimeMinutes')
+        && isOptionalNumber(data, 'wordCount')
+        && isOptionalNumber(data, 'version')
+        && isOptionalBool(data, 'aiGenerated')
+        && isOptionalString(data, 'humanApprovedBy', 254)
+        && isOptionalString(data, 'humanApprovedAt', 60)
+        && isOptionalString(data, 'scheduledAt', 60)
+        && isOptionalString(data, 'publishedAt', 60)
+        && isOptionalMap(data, 'qualityAudit')
+        && isOptionalMap(data, 'duplicateCheck')
+        && isOptionalMap(data, 'duplicateOverride')
+        && isValidId(data.ownerUid)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidArticleVersion(data) {
+      return data.keys().hasAll(['version', 'title', 'contentMarkdown', 'createdAt'])
+        && data.keys().hasOnly(['version', 'title', 'excerpt', 'contentMarkdown', 'status', 'changeNote', 'savedByEmail', 'createdAt'])
+        && data.version is number
+        && isValidString(data, 'title', 1, 200)
+        && isOptionalString(data, 'excerpt', 600)
+        && isValidString(data, 'contentMarkdown', 0, 180000)
+        && isOptionalString(data, 'status', 40)
+        && isOptionalString(data, 'changeNote', 300)
+        && isOptionalString(data, 'savedByEmail', 254)
+        && isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTopicRegistry(data) {
+      return data.keys().hasAll(['topic', 'normalizedTitle', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'topic', 'normalizedTitle', 'primaryKeyword', 'normalizedKeyword',
+          'secondaryKeywords', 'searchIntent', 'clusterKey', 'status',
+          'linkedArticleId', 'linkedArticleSlug', 'linkedOpportunityId',
+          'rejectionReason', 'fingerprintTokens', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data, 'topic', 1, 240)
+        && isValidString(data, 'normalizedTitle', 1, 240)
+        && isOptionalString(data, 'primaryKeyword', 120)
+        && isOptionalString(data, 'normalizedKeyword', 120)
+        && isOptionalList(data, 'secondaryKeywords', 25)
+        && isOptionalString(data, 'searchIntent', 40)
+        && isOptionalString(data, 'clusterKey', 20)
+        && data.status in ['discovered', 'planned', 'generated', 'rejected', 'researching', 'drafted', 'reviewing', 'approved', 'scheduled', 'published', 'unpublished', 'archived']
+        && isOptionalString(data, 'linkedArticleId', 128)
+        && isOptionalString(data, 'linkedArticleSlug', 160)
+        && isOptionalString(data, 'linkedOpportunityId', 128)
+        && isOptionalString(data, 'rejectionReason', 500)
+        && isOptionalList(data, 'fingerprintTokens', 120)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConversionEvent(data) {
+      return data.keys().hasAll(['articleSlug', 'toolId', 'eventType', 'createdAt'])
+        && data.keys().hasOnly(['articleSlug', 'toolId', 'eventType', 'createdAt'])
+        && isSlug(data.articleSlug)
+        && data.toolId in ['transcript-generator', 'thumbnail-downloader', 'tags-extractor', 'title-description', 'transcript-summarizer', 'none']
+        && data.eventType in ['article_view', 'article_to_tool_click', 'tool_launch_from_article', 'tool_interaction_started', 'tool_interaction_completed']
+        && data.createdAt == request.time;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['action', 'summary', 'actorUid', 'createdAt'])
+        && data.keys().hasOnly(['action', 'targetType', 'targetId', 'summary', 'actorUid', 'actorEmail', 'createdAt'])
+        && isValidString(data, 'action', 1, 80)
+        && isOptionalString(data, 'targetType', 60)
+        && isOptionalString(data, 'targetId', 128)
+        && isValidString(data, 'summary', 1, 500)
+        && data.actorUid == request.auth.uid
+        && isOptionalString(data, 'actorEmail', 254)
+        && data.createdAt == request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Admin Users (PII-protected, no self-promotion)
+    match /adminUsers/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (isEmailVerified() && request.auth.uid == uid));
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid) && isValidAdminUser(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(uid) && isValidAdminUser(incoming()) && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(uid) && uid != request.auth.uid;
+    }
+
+    // Public Blog Taxonomy & Authors
+    match /authors/{authorId} {
+      allow get: if isValidId(authorId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(authorId) && isValidAuthor(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(authorId) && isValidAuthor(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(authorId);
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(categoryId) && isValidCategory(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(categoryId) && isValidCategory(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    match /tags/{tagId} {
+      allow get: if isValidId(tagId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(tagId) && isValidTag(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(tagId) && isValidTag(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(tagId);
+    }
+
+    // Articles: Public can read/list ONLY published articles; drafts/review/scheduled are admin-only
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+      allow create: if isAdmin() && isValidId(articleId) && isValidArticle(incoming()) && incoming().ownerUid == request.auth.uid && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(articleId) && isValidArticle(incoming()) && incoming().ownerUid == existing().ownerUid && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(articleId);
+
+      // Master Gate: Version history subcollection requires existing parent article
+      match /versions/{versionId} {
+        allow get: if isAdmin() && isValidId(articleId) && isValidId(versionId) && exists(/databases/$(database)/documents/articles/$(articleId));
+        allow list: if isAdmin() && isValidId(articleId);
+        allow create: if isAdmin() && isValidId(articleId) && isValidId(versionId) && exists(/databases/$(database)/documents/articles/$(articleId)) && isValidArticleVersion(incoming()) && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // Persistent Content-Topic Registry (admin only)
+    match /topicRegistry/{topicId} {
+      allow get: if isAdmin() && isValidId(topicId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(topicId) && isValidTopicRegistry(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(topicId) && isValidTopicRegistry(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(topicId);
+    }
+
+    // Admin-only Organic Growth Collections
+    match /contentOpportunities/{opportunityId} {
+      allow get: if isAdmin() && isValidId(opportunityId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(opportunityId) && incoming().keys().size() <= 35 && isValidString(incoming(), 'topic', 1, 200);
+      allow delete: if isAdmin() && isValidId(opportunityId);
+    }
+
+    match /keywordOpportunities/{keywordId} {
+      allow get: if isAdmin() && isValidId(keywordId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(keywordId) && incoming().keys().size() <= 25 && isValidString(incoming(), 'keyword', 1, 140);
+      allow delete: if isAdmin() && isValidId(keywordId);
+    }
+
+    match /contentResearch/{researchId} {
+      allow get: if isAdmin() && isValidId(researchId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(researchId) && incoming().keys().size() <= 20 && isValidString(incoming(), 'topic', 1, 240);
+      allow delete: if isAdmin() && isValidId(researchId);
+    }
+
+    match /supportingResearchSources/{sourceId} {
+      allow get: if isAdmin() && isValidId(sourceId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(sourceId) && incoming().keys().size() <= 15 && isValidString(incoming(), 'title', 1, 300) && isValidString(incoming(), 'url', 1, 1000);
+      allow delete: if isAdmin() && isValidId(sourceId);
+    }
+
+    match /contentAudits/{auditId} {
+      allow get: if isAdmin() && isValidId(auditId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(auditId) && incoming().keys().size() <= 20 && isValidString(incoming(), 'title', 1, 200);
+      allow delete: if isAdmin() && isValidId(auditId);
+    }
+
+    match /indexingRecords/{recordId} {
+      allow get: if isAdmin() && isValidId(recordId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(recordId) && incoming().keys().size() <= 25 && isValidString(incoming(), 'url', 1, 500);
+      allow delete: if isAdmin() && isValidId(recordId);
+    }
+
+    match /articlePerformance/{perfId} {
+      allow get: if isAdmin() && isValidId(perfId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(perfId) && incoming().keys().size() <= 20 && isValidString(incoming(), 'pagePath', 1, 300);
+      allow delete: if isAdmin() && isValidId(perfId);
+    }
+
+    match /editorialCalendar/{itemId} {
+      allow get: if isAdmin() && isValidId(itemId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(itemId) && incoming().keys().size() <= 20 && isValidString(incoming(), 'title', 1, 200);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /contentUpdateRecommendations/{recId} {
+      allow get: if isAdmin() && isValidId(recId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(recId) && incoming().keys().size() <= 20 && isValidString(incoming(), 'articleTitle', 1, 200);
+      allow delete: if isAdmin() && isValidId(recId);
+    }
+
+    match /internalLinkRecommendations/{linkId} {
+      allow get: if isAdmin() && isValidId(linkId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(linkId) && incoming().keys().size() <= 20 && isValidString(incoming(), 'destinationUrl', 1, 300);
+      allow delete: if isAdmin() && isValidId(linkId);
+    }
+
+    match /seoSettings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'global' || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(settingId) && incoming().keys().size() <= 15 && isValidString(incoming(), 'siteUrl', 1, 300);
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    match /integrationSettings/{providerId} {
+      allow get: if isAdmin() && isValidId(providerId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(providerId) && incoming().keys().size() <= 15 && isValidString(incoming(), 'providerId', 1, 60);
+      allow delete: if isAdmin() && isValidId(providerId);
+    }
+
+    // Append-only Audit Trail
+    match /activityLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidActivityLog(incoming());
+      allow update, delete: if false;
+    }
+
+    // Anonymous PII-free Article-to-Tool Conversion Events
+    match /conversionEvents/{eventId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(eventId) && isValidConversionEvent(incoming());
+      allow update, delete: if isAdmin() && isValidId(eventId);
+    }
+
+    // Manually observed AI citation entries
+    match /aiCitationObservations/{obsId} {
+      allow get: if isAdmin() && isValidId(obsId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(obsId) && incoming().keys().size() <= 15 && isValidString(incoming(), 'platform', 1, 80) && isValidString(incoming(), 'query', 1, 200);
+      allow delete: if isAdmin() && isValidId(obsId);
+    }
+  }
+}

@@ -1,0 +1,468 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator record for the VidForge Organic Growth CMS.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["owner", "admin", "editor"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt", "updatedAt"]
+    },
+    "Author": {
+      "title": "Author",
+      "description": "Public article author profile.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[a-z0-9\\-]+$" },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "roleTitle": { "type": "string", "maxLength": 120 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "websiteUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Blog category and content cluster mapping.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-z0-9\\-]+$" },
+        "description": { "type": "string", "maxLength": 500 },
+        "clusterKey": { "type": "string", "enum": ["A", "B", "C", "D", "E", "general"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "clusterKey", "createdAt", "updatedAt"]
+    },
+    "Tag": {
+      "title": "Tag",
+      "description": "Blog article tag.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "description": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "createdAt", "updatedAt"]
+    },
+    "Article": {
+      "title": "Article",
+      "description": "CMS article with lifecycle states, SEO metadata, structured sources, audit, and duplicate check.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[a-z0-9\\-]+$" },
+        "excerpt": { "type": "string", "maxLength": 600 },
+        "contentMarkdown": { "type": "string", "maxLength": 180000 },
+        "contentHtml": { "type": "string", "maxLength": 240000 },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "researching", "in_review", "approved", "scheduled", "published", "unpublished", "archived"]
+        },
+        "primaryKeyword": { "type": "string", "maxLength": 120 },
+        "secondaryKeywords": { "type": "array" },
+        "searchIntent": { "type": "string", "enum": ["informational", "tutorial", "comparison", "troubleshooting", "navigational", "commercial"] },
+        "clusterKey": { "type": "string", "enum": ["A", "B", "C", "D", "E", "general"] },
+        "authorSlug": { "type": "string", "maxLength": 120 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "categorySlug": { "type": "string", "maxLength": 100 },
+        "categoryName": { "type": "string", "maxLength": 80 },
+        "tagSlugs": { "type": "array" },
+        "recommendedToolIds": { "type": "array" },
+        "relatedArticleSlugs": { "type": "array" },
+        "featuredImageUrl": { "type": "string", "maxLength": 500 },
+        "featuredImageAlt": { "type": "string", "maxLength": 300 },
+        "featuredImageCaption": { "type": "string", "maxLength": 300 },
+        "faqs": { "type": "array" },
+        "sources": { "type": "array" },
+        "seoTitle": { "type": "string", "maxLength": 120 },
+        "metaDescription": { "type": "string", "maxLength": 320 },
+        "canonicalUrl": { "type": "string", "maxLength": 500 },
+        "ogTitle": { "type": "string", "maxLength": 120 },
+        "ogDescription": { "type": "string", "maxLength": 320 },
+        "ogImageUrl": { "type": "string", "maxLength": 500 },
+        "noindex": { "type": "boolean" },
+        "faqSchemaEligible": { "type": "boolean" },
+        "readingTimeMinutes": { "type": "integer" },
+        "wordCount": { "type": "integer" },
+        "version": { "type": "integer" },
+        "aiGenerated": { "type": "boolean" },
+        "humanApprovedBy": { "type": "string", "maxLength": 254 },
+        "humanApprovedAt": { "type": "string", "format": "date-time" },
+        "scheduledAt": { "type": "string", "format": "date-time" },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "qualityAudit": { "type": "object" },
+        "duplicateCheck": { "type": "object" },
+        "duplicateOverride": { "type": "object" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "slug", "status", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "ArticleVersion": {
+      "title": "ArticleVersion",
+      "description": "Immutable snapshot of an article version for comparison and restoration.",
+      "type": "object",
+      "properties": {
+        "version": { "type": "integer" },
+        "title": { "type": "string", "maxLength": 200 },
+        "excerpt": { "type": "string", "maxLength": 600 },
+        "contentMarkdown": { "type": "string", "maxLength": 180000 },
+        "status": { "type": "string", "maxLength": 40 },
+        "changeNote": { "type": "string", "maxLength": 300 },
+        "savedByEmail": { "type": "string", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["version", "title", "contentMarkdown", "createdAt"]
+    },
+    "TopicRegistryEntry": {
+      "title": "TopicRegistryEntry",
+      "description": "Persistent content-topic registry preventing duplicate or cannibalizing articles across all lifecycle states.",
+      "type": "object",
+      "properties": {
+        "topic": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "normalizedTitle": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "primaryKeyword": { "type": "string", "maxLength": 120 },
+        "normalizedKeyword": { "type": "string", "maxLength": 120 },
+        "secondaryKeywords": { "type": "array" },
+        "searchIntent": { "type": "string", "maxLength": 40 },
+        "clusterKey": { "type": "string", "enum": ["A", "B", "C", "D", "E", "general"] },
+        "status": {
+          "type": "string",
+          "enum": ["discovered", "planned", "generated", "rejected", "researching", "drafted", "reviewing", "approved", "scheduled", "published", "unpublished", "archived"]
+        },
+        "linkedArticleId": { "type": "string", "maxLength": 128 },
+        "linkedArticleSlug": { "type": "string", "maxLength": 160 },
+        "linkedOpportunityId": { "type": "string", "maxLength": 128 },
+        "rejectionReason": { "type": "string", "maxLength": 500 },
+        "fingerprintTokens": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["topic", "normalizedTitle", "status", "createdAt", "updatedAt"]
+    },
+    "ContentOpportunity": {
+      "title": "ContentOpportunity",
+      "description": "Discovered search/content opportunity with transparent scoring.",
+      "type": "object",
+      "properties": {
+        "topic": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "suggestedTitle": { "type": "string", "maxLength": 200 },
+        "primaryKeyword": { "type": "string", "maxLength": 120 },
+        "secondaryKeywords": { "type": "array" },
+        "relatedQuestions": { "type": "array" },
+        "searchIntent": { "type": "string", "maxLength": 40 },
+        "targetAudience": { "type": "string", "maxLength": 200 },
+        "whyItMatters": { "type": "string", "maxLength": 800 },
+        "relevantToolId": { "type": "string", "maxLength": 60 },
+        "articleType": { "type": "string", "maxLength": 60 },
+        "clusterKey": { "type": "string", "enum": ["A", "B", "C", "D", "E", "general"] },
+        "competingContent": { "type": "string", "maxLength": 800 },
+        "contentGaps": { "type": "string", "maxLength": 800 },
+        "demandEvidence": { "type": "string", "maxLength": 600 },
+        "dataSource": { "type": "string", "maxLength": 100 },
+        "isMeasuredData": { "type": "boolean" },
+        "locale": { "type": "string", "maxLength": 20 },
+        "priorityScore": { "type": "number" },
+        "scoreBreakdown": { "type": "object" },
+        "confidenceLevel": { "type": "string", "enum": ["low", "medium", "high"] },
+        "recommendedAction": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["new", "saved", "planned", "in_autopilot", "drafted", "rejected"] },
+        "duplicateCheck": { "type": "object" },
+        "discoveredAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["topic", "status", "dataSource", "priorityScore", "createdAt", "updatedAt"]
+    },
+    "KeywordOpportunity": {
+      "title": "KeywordOpportunity",
+      "description": "Tracked keyword opportunity with optional real GSC metrics.",
+      "type": "object",
+      "properties": {
+        "keyword": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 40 },
+        "searchIntent": { "type": "string", "maxLength": 40 },
+        "relatedTopic": { "type": "string", "maxLength": 200 },
+        "targetPage": { "type": "string", "maxLength": 300 },
+        "dataSource": { "type": "string", "maxLength": 100 },
+        "country": { "type": "string", "maxLength": 20 },
+        "impressions": { "type": "number" },
+        "clicks": { "type": "number" },
+        "ctr": { "type": "number" },
+        "avgPosition": { "type": "number" },
+        "searchVolume": { "type": "number" },
+        "difficulty": { "type": "number" },
+        "recommendedAction": { "type": "string", "maxLength": 300 },
+        "collectedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["keyword", "category", "dataSource", "createdAt", "updatedAt"]
+    },
+    "ContentResearch": {
+      "title": "ContentResearch",
+      "description": "Research brief, verified facts, assumptions, and gaps produced for a topic.",
+      "type": "object",
+      "properties": {
+        "topic": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "primaryKeyword": { "type": "string", "maxLength": 120 },
+        "searchIntentSummary": { "type": "string", "maxLength": 1200 },
+        "researchStatus": { "type": "string", "enum": ["grounded", "incomplete_no_live_grounding", "manual"] },
+        "verifiedFacts": { "type": "array" },
+        "assumptionsToVerify": { "type": "array" },
+        "conflictingInfo": { "type": "array" },
+        "missingInfo": { "type": "array" },
+        "outdatedNotes": { "type": "array" },
+        "sourceIds": { "type": "array" },
+        "linkedArticleId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["topic", "researchStatus", "createdAt", "updatedAt"]
+    },
+    "SupportingResearchSource": {
+      "title": "SupportingResearchSource",
+      "description": "Referenced external source supporting research and article claims.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "url": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "sourceType": { "type": "string", "maxLength": 60 },
+        "publishedOrUpdatedDate": { "type": "string", "maxLength": 40 },
+        "extractedNote": { "type": "string", "maxLength": 1000 },
+        "linkedArticleId": { "type": "string", "maxLength": 128 },
+        "retrievedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "url", "createdAt"]
+    },
+    "ContentAudit": {
+      "title": "ContentAudit",
+      "description": "AI-assisted editorial, factual, SEO, and AI search readiness audit.",
+      "type": "object",
+      "properties": {
+        "articleId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "overallAssessment": { "type": "string", "maxLength": 1000 },
+        "readinessBand": { "type": "string", "enum": ["needs_work", "review_required", "ready_for_human_approval"] },
+        "issues": { "type": "array" },
+        "suggestions": { "type": "array" },
+        "aiSearchChecks": { "type": "object" },
+        "auditedBy": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "readinessBand", "createdAt"]
+    },
+    "IndexingRecord": {
+      "title": "IndexingRecord",
+      "description": "Honest discovery, sitemap, diagnostic, and Google URL Inspection status per published URL.",
+      "type": "object",
+      "properties": {
+        "articleId": { "type": "string", "maxLength": 128 },
+        "url": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "slug": { "type": "string", "maxLength": 160 },
+        "status": {
+          "type": "string",
+          "enum": ["published", "sitemap_included", "sitemap_submitted", "inspection_pending", "discovered", "crawled", "indexed", "not_indexed", "error", "unknown"]
+        },
+        "httpStatus": { "type": "integer" },
+        "inSitemap": { "type": "boolean" },
+        "sitemapSubmitted": { "type": "boolean" },
+        "canonicalOk": { "type": "boolean" },
+        "robotsOk": { "type": "boolean" },
+        "structuredDataOk": { "type": "boolean" },
+        "lastCrawlTime": { "type": "string", "maxLength": 60 },
+        "lastInspectedAt": { "type": "string", "maxLength": 60 },
+        "lastCheckedAt": { "type": "string", "format": "date-time" },
+        "warnings": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["url", "status", "updatedAt"]
+    },
+    "ArticlePerformance": {
+      "title": "ArticlePerformance",
+      "description": "Synced GSC / GA4 performance snapshot per article path and period.",
+      "type": "object",
+      "properties": {
+        "articleSlug": { "type": "string", "maxLength": 160 },
+        "pagePath": { "type": "string", "maxLength": 300 },
+        "period": { "type": "string", "maxLength": 20 },
+        "source": { "type": "string", "enum": ["gsc", "ga4", "manual_observation"] },
+        "clicks": { "type": "number" },
+        "impressions": { "type": "number" },
+        "ctr": { "type": "number" },
+        "avgPosition": { "type": "number" },
+        "sessions": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pagePath", "period", "source", "updatedAt"]
+    },
+    "EditorialCalendarItem": {
+      "title": "EditorialCalendarItem",
+      "description": "Planned article or refresh task on the editorial calendar.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "itemType": { "type": "string", "enum": ["new_article", "content_refresh", "seasonal"] },
+        "status": { "type": "string", "enum": ["planned", "researching", "draft", "in_review", "approved", "scheduled", "published"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "clusterKey": { "type": "string", "enum": ["A", "B", "C", "D", "E", "general"] },
+        "targetDate": { "type": "string", "maxLength": 30 },
+        "linkedArticleId": { "type": "string", "maxLength": 128 },
+        "linkedOpportunityId": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "itemType", "status", "priority", "createdAt", "updatedAt"]
+    },
+    "ContentUpdateRecommendation": {
+      "title": "ContentUpdateRecommendation",
+      "description": "Recommended refresh, expansion, or consolidation action for an existing article.",
+      "type": "object",
+      "properties": {
+        "articleId": { "type": "string", "maxLength": 128 },
+        "articleTitle": { "type": "string", "maxLength": 200 },
+        "issue": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "evidence": { "type": "string", "maxLength": 1000 },
+        "period": { "type": "string", "maxLength": 60 },
+        "recommendedAction": { "type": "string", "maxLength": 300 },
+        "potentialBenefit": { "type": "string", "maxLength": 300 },
+        "confidence": { "type": "string", "enum": ["low", "medium", "high"] },
+        "status": { "type": "string", "enum": ["open", "in_progress", "done", "dismissed"] },
+        "detectedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["articleTitle", "issue", "status", "detectedAt", "updatedAt"]
+    },
+    "InternalLinkRecommendation": {
+      "title": "InternalLinkRecommendation",
+      "description": "Contextual internal link recommendation between articles and VidForge tools.",
+      "type": "object",
+      "properties": {
+        "sourceArticleId": { "type": "string", "maxLength": 128 },
+        "sourceTitle": { "type": "string", "maxLength": 200 },
+        "destinationUrl": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "destinationLabel": { "type": "string", "maxLength": 160 },
+        "anchorText": { "type": "string", "maxLength": 120 },
+        "reason": { "type": "string", "maxLength": 400 },
+        "alreadyLinked": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "approved", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sourceTitle", "destinationUrl", "status", "createdAt", "updatedAt"]
+    },
+    "SeoSettings": {
+      "title": "SeoSettings",
+      "description": "Global SEO and duplicate-prevention policy defaults.",
+      "type": "object",
+      "properties": {
+        "siteUrl": { "type": "string", "maxLength": 300 },
+        "defaultAuthorName": { "type": "string", "maxLength": 120 },
+        "defaultOgImageUrl": { "type": "string", "maxLength": 500 },
+        "duplicateWarnThreshold": { "type": "number" },
+        "duplicateBlockThreshold": { "type": "number" },
+        "requireHumanApproval": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siteUrl", "updatedAt"]
+    },
+    "IntegrationSetting": {
+      "title": "IntegrationSetting",
+      "description": "Non-secret integration connection metadata and sync timestamps.",
+      "type": "object",
+      "properties": {
+        "providerId": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["connected", "not_connected", "configuration_incomplete", "permission_error"] },
+        "lastSyncAt": { "type": "string", "maxLength": 60 },
+        "lastError": { "type": "string", "maxLength": 500 },
+        "note": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["providerId", "status", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Append-only audit trail for important administrative actions.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetType": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "summary", "actorUid", "createdAt"]
+    },
+    "ConversionEvent": {
+      "title": "ConversionEvent",
+      "description": "Privacy-respecting non-PII article-to-tool navigation event.",
+      "type": "object",
+      "properties": {
+        "articleSlug": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[a-z0-9\\-]+$" },
+        "toolId": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "^[a-z0-9\\-]+$" },
+        "eventType": { "type": "string", "enum": ["article_view", "article_to_tool_click", "tool_launch_from_article", "tool_interaction_started", "tool_interaction_completed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["articleSlug", "toolId", "eventType", "createdAt"]
+    },
+    "AiCitationObservation": {
+      "title": "AiCitationObservation",
+      "description": "Manually observed AI search or AI Overview citation entry.",
+      "type": "object",
+      "properties": {
+        "platform": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "query": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "articleSlug": { "type": "string", "maxLength": 160 },
+        "observedUrl": { "type": "string", "maxLength": 500 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "observedDate": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["platform", "query", "observedDate", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/adminUsers/{uid}": { "schema": { "$ref": "#/entities/AdminUser" }, "description": "Authorized admin users (owner/admin only)." },
+    "/authors/{authorId}": { "schema": { "$ref": "#/entities/Author" }, "description": "Public author profiles." },
+    "/categories/{categoryId}": { "schema": { "$ref": "#/entities/Category" }, "description": "Public article categories." },
+    "/tags/{tagId}": { "schema": { "$ref": "#/entities/Tag" }, "description": "Public article tags." },
+    "/articles/{articleId}": { "schema": { "$ref": "#/entities/Article" }, "description": "CMS articles (public read only when status == 'published')." },
+    "/articles/{articleId}/versions/{versionId}": { "schema": { "$ref": "#/entities/ArticleVersion" }, "description": "Article version history snapshots (admin only)." },
+    "/topicRegistry/{topicId}": { "schema": { "$ref": "#/entities/TopicRegistryEntry" }, "description": "Persistent content-topic registry for duplicate prevention (admin only)." },
+    "/contentOpportunities/{opportunityId}": { "schema": { "$ref": "#/entities/ContentOpportunity" }, "description": "Discovered content opportunities (admin only)." },
+    "/keywordOpportunities/{keywordId}": { "schema": { "$ref": "#/entities/KeywordOpportunity" }, "description": "Tracked keyword opportunities (admin only)." },
+    "/contentResearch/{researchId}": { "schema": { "$ref": "#/entities/ContentResearch" }, "description": "Topic research briefs (admin only)." },
+    "/supportingResearchSources/{sourceId}": { "schema": { "$ref": "#/entities/SupportingResearchSource" }, "description": "External supporting research sources (admin only)." },
+    "/contentAudits/{auditId}": { "schema": { "$ref": "#/entities/ContentAudit" }, "description": "Quality and AI search readiness audits (admin only)." },
+    "/indexingRecords/{recordId}": { "schema": { "$ref": "#/entities/IndexingRecord" }, "description": "Indexing monitor records (admin only)." },
+    "/articlePerformance/{perfId}": { "schema": { "$ref": "#/entities/ArticlePerformance" }, "description": "Performance metrics snapshots (admin only)." },
+    "/editorialCalendar/{itemId}": { "schema": { "$ref": "#/entities/EditorialCalendarItem" }, "description": "Editorial calendar items (admin only)." },
+    "/contentUpdateRecommendations/{recId}": { "schema": { "$ref": "#/entities/ContentUpdateRecommendation" }, "description": "Refresh/update recommendations (admin only)." },
+    "/internalLinkRecommendations/{linkId}": { "schema": { "$ref": "#/entities/InternalLinkRecommendation" }, "description": "Internal link recommendations (admin only)." },
+    "/seoSettings/{settingId}": { "schema": { "$ref": "#/entities/SeoSettings" }, "description": "Global SEO settings." },
+    "/integrationSettings/{providerId}": { "schema": { "$ref": "#/entities/IntegrationSetting" }, "description": "Non-secret integration states (admin only)." },
+    "/activityLogs/{logId}": { "schema": { "$ref": "#/entities/ActivityLog" }, "description": "Immutable admin audit log (admin only)." },
+    "/conversionEvents/{eventId}": { "schema": { "$ref": "#/entities/ConversionEvent" }, "description": "Anonymous article-to-tool conversion events." },
+    "/aiCitationObservations/{obsId}": { "schema": { "$ref": "#/entities/AiCitationObservation" }, "description": "Manual AI citation observations (admin only)." }
+  }
+}

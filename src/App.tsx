@@ -27,6 +27,12 @@ import { HelpFaqPage } from './components/pages/HelpFaqPage.tsx';
 import { PrivacyLegalPage } from './components/pages/PrivacyLegalPage.tsx';
 import { SearchResultsPage } from './components/pages/SearchResultsPage.tsx';
 import { NotFoundPage } from './components/pages/NotFoundPage.tsx';
+import { BlogIndexPage } from './components/blog/BlogIndexPage.tsx';
+import { BlogArticlePage } from './components/blog/BlogArticlePage.tsx';
+import { BlogTaxonomyPage } from './components/blog/BlogTaxonomyPage.tsx';
+import { consumeArticleAttribution, trackArticleConversionEvent } from './utils/conversionAnalytics.ts';
+
+const AdminApp = React.lazy(() => import('./components/admin/AdminApp.tsx'));
 
 export const App: React.FC = () => {
   const location = useLocation();
@@ -104,15 +110,22 @@ export const App: React.FC = () => {
     });
   };
 
-  // Track route changes: scroll to top and record visited tools in recents
+  // Track route changes: scroll to top, record visited tools in recents, and log article-to-tool attribution
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
 
     const tool = getToolByPath(location.pathname);
     if (tool) {
       logRecentTool(tool.id);
+      const attributedSlug = consumeArticleAttribution();
+      if (attributedSlug) {
+        void trackArticleConversionEvent('tool_launch_from_article', attributedSlug, tool.id);
+      }
     }
   }, [location.pathname]);
+
+  const isAdminRoute =
+    location.pathname === '/admin' || location.pathname.startsWith('/admin/');
 
   const handleSendToSummarizer = (transcript: string, url?: string) => {
     const trimmedUrl = url ? url.trim() : '';
@@ -519,6 +532,25 @@ export const App: React.FC = () => {
     </div>
   );
 
+  if (isAdminRoute) {
+    return (
+      <div className="min-h-screen bg-[#09090b] text-zinc-100">
+        <SeoHead />
+        <React.Suspense
+          fallback={
+            <div className="flex min-h-screen items-center justify-center bg-[#09090b] text-sm text-zinc-400">
+              Loading VidForge Growth Admin...
+            </div>
+          }
+        >
+          <Routes>
+            <Route path="/admin/*" element={<AdminApp />} />
+          </Routes>
+        </React.Suspense>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#0B0D12] text-white">
       <SeoHead />
@@ -609,6 +641,12 @@ export const App: React.FC = () => {
               />
             }
           />
+
+          <Route path="/blog" element={<BlogIndexPage />} />
+          <Route path="/blog/category/:slug" element={<BlogTaxonomyPage mode="category" />} />
+          <Route path="/blog/tag/:slug" element={<BlogTaxonomyPage mode="tag" />} />
+          <Route path="/authors/:slug" element={<BlogTaxonomyPage mode="author" />} />
+          <Route path="/blog/:slug" element={<BlogArticlePage />} />
 
           <Route path="/search" element={<SearchResultsPage />} />
 

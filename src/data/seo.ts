@@ -18,9 +18,9 @@ export interface RouteSeoEntry {
   path: string;
   title: string;
   description: string;
-  robots: 'index,follow' | 'noindex,follow';
+  robots: 'index,follow' | 'noindex,follow' | 'noindex,nofollow';
   indexable: boolean;
-  ogType: 'website';
+  ogType: 'website' | 'article';
   buildJsonLd?: (siteUrl: string) => Record<string, unknown> | null;
 }
 
@@ -356,7 +356,41 @@ export const ROUTE_SEO: RouteSeoEntry[] = [
       };
     },
   },
+  {
+    path: '/blog',
+    title: 'Creator Guides & YouTube SEO Blog | VidForge',
+    description:
+      'Practical guides on YouTube transcripts, thumbnails, titles, tags, summaries, and sustainable creator workflows from the VidForge editorial team.',
+    robots: 'index,follow',
+    indexable: true,
+    ogType: 'website',
+    buildJsonLd: (siteUrl) => {
+      const pageUrl = buildAbsoluteUrl(siteUrl, '/blog');
+      return {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: 'VidForge Creator Guides',
+        description:
+          'Practical guides on YouTube transcripts, thumbnails, titles, tags, summaries, and sustainable creator workflows.',
+        ...(pageUrl ? { url: pageUrl } : {}),
+        isPartOf: {
+          '@type': 'WebSite',
+          name: SITE_NAME,
+          ...(siteUrl ? { url: `${siteUrl}/` } : {}),
+        },
+      };
+    },
+  },
 ];
+
+export const ADMIN_SEO: RouteSeoEntry = {
+  path: '/admin',
+  title: 'VidForge Growth Admin',
+  description: 'Internal VidForge content and organic growth administration dashboard.',
+  robots: 'noindex,nofollow',
+  indexable: false,
+  ogType: 'website',
+};
 
 export const SEARCH_SEO: RouteSeoEntry = {
   path: '/search',
@@ -392,8 +426,61 @@ export function normalizePathname(pathname: string): string {
 
 export function getSeoForPath(pathname: string): RouteSeoEntry {
   const normalized = normalizePathname(pathname);
+  if (normalized === '/admin' || normalized.startsWith('/admin/')) {
+    return ADMIN_SEO;
+  }
   if (normalized === '/search') {
     return SEARCH_SEO;
+  }
+  if (normalized === '/blog') {
+    return ROUTE_SEO.find((r) => r.path === '/blog') || NOT_FOUND_SEO;
+  }
+  if (normalized.startsWith('/blog/category/')) {
+    const slug = normalized.replace('/blog/category/', '').replace(/\/.*$/, '');
+    const label = slug.replace(/-/g, ' ');
+    return {
+      path: normalized,
+      title: `${label} Guides | VidForge Blog`,
+      description: `Browse VidForge creator guides covering ${label}.`,
+      robots: 'index,follow',
+      indexable: true,
+      ogType: 'website',
+    };
+  }
+  if (normalized.startsWith('/blog/tag/')) {
+    const slug = normalized.replace('/blog/tag/', '').replace(/\/.*$/, '');
+    return {
+      path: normalized,
+      title: `#${slug} | VidForge Blog`,
+      description: `VidForge creator guides tagged with ${slug}.`,
+      robots: 'noindex,follow',
+      indexable: false,
+      ogType: 'website',
+    };
+  }
+  if (normalized.startsWith('/authors/')) {
+    const slug = normalized.replace('/authors/', '').replace(/\/.*$/, '');
+    const label = slug.replace(/-/g, ' ');
+    return {
+      path: normalized,
+      title: `${label} — Author | VidForge`,
+      description: `Articles authored by ${label} on VidForge.`,
+      robots: 'index,follow',
+      indexable: true,
+      ogType: 'website',
+    };
+  }
+  if (normalized.startsWith('/blog/')) {
+    const slug = normalized.replace('/blog/', '').replace(/\/.*$/, '');
+    const label = slug.replace(/-/g, ' ');
+    return {
+      path: normalized,
+      title: `${label} | VidForge`,
+      description: 'Practical YouTube creator guide from VidForge.',
+      robots: 'index,follow',
+      indexable: true,
+      ogType: 'article',
+    };
   }
   const matched = ROUTE_SEO.find((r) => r.path === normalized);
   return matched || NOT_FOUND_SEO;

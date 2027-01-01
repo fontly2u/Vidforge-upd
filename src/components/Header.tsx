@@ -31,6 +31,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch }) => {
   const isAllTools = normalizedPath === '/tools';
   const isAbout = normalizedPath === '/about';
   const isHelp = normalizedPath === '/help';
+  const isBlog = normalizedPath === '/blog' || normalizedPath.startsWith('/blog/') || normalizedPath.startsWith('/authors/');
   const isYoutubeTool = normalizedPath.startsWith('/tools/');
 
   return (
@@ -106,6 +107,17 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch }) => {
                   </div>
                 )}
               </div>
+
+              <Link
+                to="/blog/"
+                className={`font-semibold text-sm py-5 whitespace-nowrap transition-colors border-b-2 ${
+                  isBlog
+                    ? 'text-white border-[#2878FF]'
+                    : 'text-[#A1A7B3] hover:text-white border-transparent'
+                }`}
+              >
+                Blog
+              </Link>
 
               <Link
                 to="/about/"
@@ -227,6 +239,19 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch }) => {
                 >
                   <span>All Tools</span>
                   <span className="material-symbols-outlined text-[18px]">apps</span>
+                </Link>
+
+                <Link
+                  to="/blog/"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`min-h-[44px] px-4 rounded-lg font-semibold text-sm flex items-center justify-between ${
+                    isBlog
+                      ? 'bg-[#1C202A] border border-[#292E39] text-white'
+                      : 'text-[#A1A7B3] hover:bg-[#1C202A]'
+                  }`}
+                >
+                  <span>Blog &amp; Guides</span>
+                  <span className="material-symbols-outlined text-[18px]">menu_book</span>
                 </Link>
 
                 <Link

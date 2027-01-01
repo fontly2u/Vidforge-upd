@@ -1,7 +1,7 @@
 /* VidForge Production Service Worker — Stage 4 PWA */
 'use strict';
 
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const SHELL_CACHE = `vidforge-shell-${CACHE_VERSION}`;
 const ASSET_CACHE = `vidforge-assets-${CACHE_VERSION}`;
 const FONT_CACHE = `vidforge-fonts-${CACHE_VERSION}`;
@@ -27,8 +27,16 @@ const NEVER_CACHE_PREFIXES = [
   '/api/generate-title-description',
   '/api/summarize-transcript',
   '/api/generate-tags',
+  '/api/admin/',
   '/api/admin/ai-status',
+  '/api/admin/growth-ai',
+  '/api/admin/integrations',
+  '/api/admin/diagnostics',
 ];
+
+function isAdminPath(pathname) {
+  return pathname === '/admin' || pathname.startsWith('/admin/');
+}
 
 const FONT_ORIGINS = new Set([
   'https://fonts.googleapis.com',
@@ -164,6 +172,11 @@ self.addEventListener('fetch', (event) => {
   // Ignore all other third-party origins (e.g. YouTube thumbnail CDN, AI APIs)
   if (!isSameOrigin) return;
 
+  // Never cache /admin pages or navigation responses
+  if (isSameOrigin && isAdminPath(url.pathname)) {
+    return;
+  }
+
   // Navigation requests: Network-First with cached app shell / route fallback
   if (request.mode === 'navigate') {
     event.respondWith(
@@ -172,7 +185,7 @@ self.addEventListener('fetch', (event) => {
         try {
           const networkResponse = await fetch(request);
           if (networkResponse && networkResponse.ok) {
-            // Cache visited HTML routes safely for offline re-entry
+            // Cache visited public HTML routes safely for offline re-entry
             await shellCache.put(url.pathname, networkResponse.clone());
             if (url.pathname === '/' || url.pathname === '/index.html') {
               await shellCache.put('/', networkResponse.clone());

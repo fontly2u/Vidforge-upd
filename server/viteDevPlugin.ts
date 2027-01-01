@@ -15,6 +15,8 @@ import {
   MAX_TAGS_BODY_BYTES,
 } from './tagGenerator.ts';
 import { handleAiStatusRequest } from './aiStatus.ts';
+import { handleGrowthAiRequest } from './contentGrowthAi.ts';
+import { handleIntegrationsRequest, handleDiagnosticsRequest } from './googleIntegrations.ts';
 import { readRoutingPolicyFromEnv } from './modelRegistry.ts';
 import {
   validateYouTubeVideoUrl,
@@ -513,6 +515,59 @@ export function youtubeApiDevPlugin(): Plugin {
           );
         }
       });
+
+      const mountGrowthMiddleware = (
+        mountPath: string,
+        maxBytes: number,
+        handler: (webReq: Request, mergedEnv: Record<string, string | undefined>) => Promise<Response>
+      ) => {
+        server.middlewares.use(mountPath, async (req, res) => {
+          try {
+            const method = req.method || 'GET';
+            const host = req.headers.host || 'localhost:3000';
+            const requestUrl = `http://${host}${mountPath}${req.url || ''}`;
+            const headers = new Headers();
+            if (typeof req.headers.authorization === 'string') {
+              headers.set('authorization', req.headers.authorization);
+            }
+            if (typeof req.headers['content-type'] === 'string') {
+              headers.set('content-type', req.headers['content-type']);
+            }
+            let bodyText: string | undefined;
+            if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
+              const read = await readNodeRequestBody(req, maxBytes);
+              if (!read.ok) {
+                sendJsonError(
+                  res,
+                  read.tooLarge ? 413 : 400,
+                  read.tooLarge ? 'PAYLOAD_TOO_LARGE' : 'INVALID_INPUT',
+                  read.tooLarge ? 'Request body is too large.' : 'Unable to read request body.'
+                );
+                return;
+              }
+              bodyText = read.text;
+            }
+            const webReq = new Request(requestUrl, {
+              method,
+              headers,
+              body: bodyText,
+            });
+            const mergedEnv = { ...env, ...process.env };
+            const webRes = await handler(webReq, mergedEnv);
+            res.statusCode = webRes.status;
+            webRes.headers.forEach((value, key) => {
+              res.setHeader(key, value);
+            });
+            res.end(await webRes.text());
+          } catch {
+            sendJsonError(res, 500, 'SERVER_ERROR', `Unexpected server error on ${mountPath}.`);
+          }
+        });
+      };
+
+      mountGrowthMiddleware('/api/admin/growth-ai', 262_144, handleGrowthAiRequest);
+      mountGrowthMiddleware('/api/admin/integrations', 32_768, handleIntegrationsRequest);
+      mountGrowthMiddleware('/api/admin/diagnostics', 32_768, handleDiagnosticsRequest);
     },
   };
 }

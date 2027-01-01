@@ -30,6 +30,12 @@ export const Footer: React.FC = () => {
               All Tools
             </Link>
             <Link 
+              to="/blog/" 
+              className="hover:text-white transition-colors"
+            >
+              Blog
+            </Link>
+            <Link 
               to="/about/" 
               className="hover:text-white transition-colors"
             >
@@ -46,6 +52,13 @@ export const Footer: React.FC = () => {
               className="hover:text-white transition-colors"
             >
               Privacy &amp; Legal
+            </Link>
+            <Link 
+              to="/admin" 
+              rel="nofollow"
+              className="text-[#6E7685] hover:text-white transition-colors"
+            >
+              Admin
             </Link>
           </div>
         </div>

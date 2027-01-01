@@ -41,6 +41,21 @@
   status = 200
 
 [[redirects]]
+  from = "/api/admin/growth-ai"
+  to = "/.netlify/functions/growth-ai"
+  status = 200
+
+[[redirects]]
+  from = "/api/admin/integrations"
+  to = "/.netlify/functions/growth-integrations"
+  status = 200
+
+[[redirects]]
+  from = "/api/admin/diagnostics"
+  to = "/.netlify/functions/growth-diagnostics"
+  status = 200
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
@@ -69,3 +84,21 @@
   [headers.values]
     Content-Type = "text/plain; charset=utf-8"
     Cache-Control = "public, max-age=3600"
+
+[[headers]]
+  for = "/feed.xml"
+  [headers.values]
+    Content-Type = "application/rss+xml; charset=utf-8"
+    Cache-Control = "public, max-age=3600"
+
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
+
+[[headers]]
+  for = "/admin"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
