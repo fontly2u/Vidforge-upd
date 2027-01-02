@@ -1,7 +1,15 @@
 import crypto from 'node:crypto';
+import {
+  AUTHORIZED_ADMIN_EMAIL,
+  type AdminAuthError,
+  type AdminAuthResult,
+  type VerifiedAdminUser,
+  verifyNeonAdminToken,
+} from './neonAuthVerify.ts';
+
+export type { AdminAuthError, AdminAuthResult, VerifiedAdminUser };
 
 const DEFAULT_PROJECT_ID = 'melodic-vector-l61wv';
-const DEFAULT_BOOTSTRAPPED_OWNER_EMAIL = 'fontly2u@gmail.com';
 const CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 
@@ -35,37 +43,18 @@ function base64UrlDecode(segment: string): Buffer {
   return Buffer.from(normalized + pad, 'base64');
 }
 
-export interface VerifiedAdminUser {
-  uid: string;
-  email: string;
-  emailVerified: boolean;
-}
-
-export interface AdminAuthResult {
-  ok: true;
-  user: VerifiedAdminUser;
-}
-
-export interface AdminAuthError {
-  ok: false;
-  status: number;
-  code: string;
-  message: string;
-}
-
-function getAllowedAdminEmails(env: Record<string, string | undefined>): Set<string> {
-  const set = new Set<string>([DEFAULT_BOOTSTRAPPED_OWNER_EMAIL.toLowerCase()]);
-  const raw = env.ADMIN_EMAILS || '';
-  for (const part of raw.split(',')) {
-    const clean = part.trim().toLowerCase();
-    if (clean && clean.includes('@')) set.add(clean);
-  }
-  return set;
+function isAuthorizedAdminEmail(email: string): boolean {
+  return email.trim().toLowerCase() === AUTHORIZED_ADMIN_EMAIL.toLowerCase();
 }
 
 /**
- * Verifies a Firebase Auth ID token using Google's official x509 certificates
- * and enforces verified email + admin allowlist on the server side.
+ * Verifies an administrative Bearer JWT and enforces exact verified owner access
+ * (`fontly2u@gmail.com` with verified email === true).
+ *
+ * - `EdDSA` tokens are verified exclusively against Neon Managed Better Auth JWKS.
+ * - `RS256` tokens are verified exclusively against Firebase Google x509 certificates
+ *   (temporary fallback while transitioning from Firebase to Neon Auth).
+ * - Any other algorithm is rejected immediately with no cross-provider fallback.
  */
 export async function verifyAdminRequest(
   authHeader: string | null | undefined,
@@ -87,11 +76,35 @@ export async function verifyAdminRequest(
       ok: false,
       status: 401,
       code: 'INVALID_TOKEN',
-      message: 'Malformed Firebase ID token.',
+      message: 'Malformed authentication token.',
     };
   }
 
   let header: { alg?: string; kid?: string };
+  try {
+    header = JSON.parse(base64UrlDecode(parts[0]).toString('utf8'));
+  } catch {
+    return {
+      ok: false,
+      status: 401,
+      code: 'INVALID_TOKEN',
+      message: 'Unable to parse authentication token header.',
+    };
+  }
+
+  if (header.alg === 'EdDSA') {
+    return verifyNeonAdminToken(token, env);
+  }
+
+  if (header.alg !== 'RS256' || !header.kid) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'INVALID_TOKEN',
+      message: 'Unsupported token algorithm or missing key identifier.',
+    };
+  }
+
   let payload: {
     iss?: string;
     aud?: string;
@@ -103,7 +116,6 @@ export async function verifyAdminRequest(
   };
 
   try {
-    header = JSON.parse(base64UrlDecode(parts[0]).toString('utf8'));
     payload = JSON.parse(base64UrlDecode(parts[1]).toString('utf8'));
   } catch {
     return {
@@ -111,15 +123,6 @@ export async function verifyAdminRequest(
       status: 401,
       code: 'INVALID_TOKEN',
       message: 'Unable to parse Firebase ID token.',
-    };
-  }
-
-  if (header.alg !== 'RS256' || !header.kid) {
-    return {
-      ok: false,
-      status: 401,
-      code: 'INVALID_TOKEN',
-      message: 'Unsupported token algorithm or missing key identifier.',
     };
   }
 
@@ -163,8 +166,8 @@ export async function verifyAdminRequest(
     };
   }
 
-  const email = (payload.email || '').toLowerCase();
-  if (!payload.email_verified || !email) {
+  const email = (payload.email || '').trim().toLowerCase();
+  if (payload.email_verified !== true || !email) {
     return {
       ok: false,
       status: 403,
@@ -173,8 +176,7 @@ export async function verifyAdminRequest(
     };
   }
 
-  const allowedEmails = getAllowedAdminEmails(env);
-  if (!allowedEmails.has(email)) {
+  if (!isAuthorizedAdminEmail(email)) {
     return {
       ok: false,
       status: 403,
@@ -189,6 +191,7 @@ export async function verifyAdminRequest(
       uid: payload.sub,
       email,
       emailVerified: true,
+      provider: 'firebase',
     },
   };
 }

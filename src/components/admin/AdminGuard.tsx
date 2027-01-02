@@ -5,7 +5,18 @@ import { useAuth } from '../../context/AuthContext.tsx';
 import { testConnection } from '../../lib/firebase.ts';
 
 export const AdminGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, isAdmin, adminRole, authReady, authError, signInWithGoogle, signOut } = useAuth();
+  const {
+    user,
+    authProvider,
+    isAdmin,
+    adminRole,
+    authReady,
+    authError,
+    signingIn,
+    signInWithGoogle,
+    signInWithFirebaseFallback,
+    signOut,
+  } = useAuth();
   const loading = !authReady;
   const error = authError;
   const role = adminRole;
@@ -26,7 +37,10 @@ export const AdminGuard: React.FC<{ children: React.ReactNode }> = ({ children }
   }, []);
 
   useEffect(() => {
-    if (!user || !isAdmin) return;
+    if (!user || !isAdmin || authProvider !== 'firebase') {
+      setConnWarning(null);
+      return;
+    }
     let active = true;
     void testConnection().then((res) => {
       if (active && !res.ok && res.error && res.error.includes('offline')) {
@@ -36,7 +50,7 @@ export const AdminGuard: React.FC<{ children: React.ReactNode }> = ({ children }
     return () => {
       active = false;
     };
-  }, [user, isAdmin]);
+  }, [user, isAdmin, authProvider]);
 
   if (loading) {
     return (
@@ -66,18 +80,30 @@ export const AdminGuard: React.FC<{ children: React.ReactNode }> = ({ children }
 
           <button
             type="button"
+            disabled={signingIn}
             onClick={() => void signInWithGoogle()}
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:opacity-60"
           >
             <LogIn className="h-4 w-4" />
-            Sign in with Google
+            {signingIn ? 'Connecting...' : 'Sign in with Google'}
           </button>
 
           <p className="mt-4 text-center text-xs text-zinc-500">
-            Access is restricted to verified VidForge administrator accounts.
+            Access is restricted to the verified VidForge administrator account.
           </p>
 
-          <div className="mt-6 border-t border-zinc-800 pt-4 text-center">
+          <div className="mt-5 border-t border-zinc-800 pt-4 text-center">
+            <button
+              type="button"
+              disabled={signingIn}
+              onClick={() => void signInWithFirebaseFallback()}
+              className="text-[11px] text-zinc-500 underline decoration-zinc-700 underline-offset-4 transition-colors hover:text-zinc-300 disabled:opacity-50"
+            >
+              Use Firebase fallback sign-in
+            </button>
+          </div>
+
+          <div className="mt-4 text-center">
             <Link
               to="/"
               className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200"

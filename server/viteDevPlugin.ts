@@ -17,6 +17,8 @@ import {
 import { handleAiStatusRequest } from './aiStatus.ts';
 import { handleGrowthAiRequest } from './contentGrowthAi.ts';
 import { handleIntegrationsRequest, handleDiagnosticsRequest } from './googleIntegrations.ts';
+import { handleFirebaseConfigRequest } from './firebaseConfigHandler.ts';
+import { handleDbHealthRequest } from './dbHealthHandler.ts';
 import { readRoutingPolicyFromEnv } from './modelRegistry.ts';
 import {
   validateYouTubeVideoUrl,
@@ -565,9 +567,11 @@ export function youtubeApiDevPlugin(): Plugin {
         });
       };
 
+      mountGrowthMiddleware('/api/firebase-config', 8_192, handleFirebaseConfigRequest);
       mountGrowthMiddleware('/api/admin/growth-ai', 262_144, handleGrowthAiRequest);
       mountGrowthMiddleware('/api/admin/integrations', 32_768, handleIntegrationsRequest);
       mountGrowthMiddleware('/api/admin/diagnostics', 32_768, handleDiagnosticsRequest);
+      mountGrowthMiddleware('/api/admin/db-health', 8_192, handleDbHealthRequest);
     },
   };
 }

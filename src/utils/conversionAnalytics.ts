@@ -1,5 +1,5 @@
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase.ts';
+import { getDb } from '../lib/firebase.ts';
 import { slugify } from './sanitizeHtml.ts';
 
 export type ConversionEventType =
@@ -47,14 +47,18 @@ export function trackArticleConversionEvent(
   // 2. Non-blocking Firestore append for VidForge Tool Conversion Intelligence.
   // Never blocks navigation or breaks public tools if Firestore is offline.
   try {
-    void setDoc(doc(db, 'conversionEvents', generateEventId()), {
-      articleSlug,
-      toolId,
-      eventType,
-      createdAt: serverTimestamp(),
-    }).catch(() => {
-      // Silently ignore offline/quota telemetry errors so UX is never disrupted
-    });
+    void getDb()
+      .then((db) =>
+        setDoc(doc(db, 'conversionEvents', generateEventId()), {
+          articleSlug,
+          toolId,
+          eventType,
+          createdAt: serverTimestamp(),
+        })
+      )
+      .catch(() => {
+        // Silently ignore offline/quota telemetry errors so UX is never disrupted
+      });
   } catch {
     // Ignore
   }

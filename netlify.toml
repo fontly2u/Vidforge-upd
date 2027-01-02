@@ -51,8 +51,18 @@
   status = 200
 
 [[redirects]]
+  from = "/api/firebase-config"
+  to = "/.netlify/functions/firebase-config"
+  status = 200
+
+[[redirects]]
   from = "/api/admin/diagnostics"
   to = "/.netlify/functions/growth-diagnostics"
+  status = 200
+
+[[redirects]]
+  from = "/api/admin/db-health"
+  to = "/.netlify/functions/db-health"
   status = 200
 
 [[redirects]]

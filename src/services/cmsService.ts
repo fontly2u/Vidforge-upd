@@ -13,7 +13,7 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { OperationType, auth, db, handleFirestoreError } from '../lib/firebase.ts';
+import { OperationType, getDb, getFirebaseAuth, handleFirestoreError } from '../lib/firebase.ts';
 import {
   ActivityLogRecord,
   AdminUserRecord,
@@ -73,11 +73,11 @@ export async function logAdminActivity(
   targetType = 'system',
   targetId = ''
 ): Promise<void> {
-  const user = auth.currentUser;
+  const user = (await getFirebaseAuth()).currentUser;
   if (!user) return;
   const logId = safeId('log');
   try {
-    await setDoc(doc(db, 'activityLogs', logId), {
+    await setDoc(doc(await getDb(), 'activityLogs', logId), {
       action: action.slice(0, 80),
       targetType: targetType.slice(0, 60),
       targetId: targetId.slice(0, 128),
@@ -94,7 +94,7 @@ export async function logAdminActivity(
 
 export async function listActivityLogs(maxItems = 100): Promise<ActivityLogRecord[]> {
   try {
-    const q = query(collection(db, 'activityLogs'), orderBy('createdAt', 'desc'), limit(maxItems));
+    const q = query(collection(await getDb(), 'activityLogs'), orderBy('createdAt', 'desc'), limit(maxItems));
     const snap = await getDocs(q);
     return snap.docs.map((d) => {
       const data = d.data();
@@ -117,7 +117,7 @@ export async function listActivityLogs(maxItems = 100): Promise<ActivityLogRecor
 // --- Admin Users ---
 export async function listAdminUsers(): Promise<AdminUserRecord[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'adminUsers'), limit(50)));
+    const snap = await getDocs(query(collection(await getDb(), 'adminUsers'), limit(50)));
     return snap.docs.map((d) => {
       const data = d.data();
       return {
@@ -136,7 +136,7 @@ export async function listAdminUsers(): Promise<AdminUserRecord[]> {
 // --- Authors, Categories, Tags ---
 export async function listAuthors(): Promise<AuthorRecord[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'authors'), limit(50)));
+    const snap = await getDocs(query(collection(await getDb(), 'authors'), limit(50)));
     return snap.docs.map((d) => {
       const data = d.data();
       return {
@@ -158,7 +158,7 @@ export async function listAuthors(): Promise<AuthorRecord[]> {
 export async function saveAuthor(input: Omit<AuthorRecord, 'id' | 'updatedAtIso'> & { id?: string }): Promise<AuthorRecord> {
   const slug = slugify(input.slug || input.name);
   const id = input.id || slug || safeId('author');
-  const ref = doc(db, 'authors', id);
+  const ref = doc(await getDb(), 'authors', id);
   const existingSnap = await getDoc(ref);
   try {
     if (existingSnap.exists()) {
@@ -193,7 +193,7 @@ export async function saveAuthor(input: Omit<AuthorRecord, 'id' | 'updatedAtIso'
 
 export async function deleteAuthor(id: string): Promise<void> {
   try {
-    await deleteDoc(doc(db, 'authors', id));
+    await deleteDoc(doc(await getDb(), 'authors', id));
     await logAdminActivity('author_deleted', `Deleted author ${id}`, 'author', id);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `authors/${id}`);
@@ -202,7 +202,7 @@ export async function deleteAuthor(id: string): Promise<void> {
 
 export async function listCategories(): Promise<CategoryRecord[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'categories'), limit(50)));
+    const snap = await getDocs(query(collection(await getDb(), 'categories'), limit(50)));
     return snap.docs.map((d) => {
       const data = d.data();
       return {
@@ -222,7 +222,7 @@ export async function listCategories(): Promise<CategoryRecord[]> {
 export async function saveCategory(input: Omit<CategoryRecord, 'id' | 'updatedAtIso'> & { id?: string }): Promise<CategoryRecord> {
   const slug = slugify(input.slug || input.name);
   const id = input.id || slug || safeId('cat');
-  const ref = doc(db, 'categories', id);
+  const ref = doc(await getDb(), 'categories', id);
   const existingSnap = await getDoc(ref);
   try {
     const payload = {
@@ -245,7 +245,7 @@ export async function saveCategory(input: Omit<CategoryRecord, 'id' | 'updatedAt
 
 export async function deleteCategory(id: string): Promise<void> {
   try {
-    await deleteDoc(doc(db, 'categories', id));
+    await deleteDoc(doc(await getDb(), 'categories', id));
     await logAdminActivity('category_deleted', `Deleted category ${id}`, 'category', id);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `categories/${id}`);
@@ -254,7 +254,7 @@ export async function deleteCategory(id: string): Promise<void> {
 
 export async function listTags(): Promise<TagRecord[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'tags'), limit(100)));
+    const snap = await getDocs(query(collection(await getDb(), 'tags'), limit(100)));
     return snap.docs.map((d) => {
       const data = d.data();
       return {
@@ -273,7 +273,7 @@ export async function listTags(): Promise<TagRecord[]> {
 export async function saveTag(input: Omit<TagRecord, 'id' | 'updatedAtIso'> & { id?: string }): Promise<TagRecord> {
   const slug = slugify(input.slug || input.name);
   const id = input.id || slug || safeId('tag');
-  const ref = doc(db, 'tags', id);
+  const ref = doc(await getDb(), 'tags', id);
   const existingSnap = await getDoc(ref);
   try {
     const payload = {
@@ -295,7 +295,7 @@ export async function saveTag(input: Omit<TagRecord, 'id' | 'updatedAtIso'> & { 
 
 export async function deleteTag(id: string): Promise<void> {
   try {
-    await deleteDoc(doc(db, 'tags', id));
+    await deleteDoc(doc(await getDb(), 'tags', id));
     await logAdminActivity('tag_deleted', `Deleted tag ${id}`, 'tag', id);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `tags/${id}`);
@@ -306,7 +306,7 @@ export async function deleteTag(id: string): Promise<void> {
 export async function listTopicRegistry(maxItems = 250): Promise<TopicRegistryEntry[]> {
   try {
     const snap = await getDocs(
-      query(collection(db, 'topicRegistry'), orderBy('updatedAt', 'desc'), limit(maxItems))
+      query(collection(await getDb(), 'topicRegistry'), orderBy('updatedAt', 'desc'), limit(maxItems))
     );
     return snap.docs.map((d) => {
       const data = d.data();
@@ -351,7 +351,7 @@ export async function upsertTopicRegistryEntry(input: {
   const id =
     input.id ||
     (input.linkedArticleId ? `art_${slugify(input.linkedArticleId)}` : safeId('topic'));
-  const ref = doc(db, 'topicRegistry', id);
+  const ref = doc(await getDb(), 'topicRegistry', id);
   const existingSnap = await getDoc(ref);
   const payload = stripUndefined({
     topic: input.topic.slice(0, 240),
@@ -395,7 +395,7 @@ export async function upsertTopicRegistryEntry(input: {
 
 export async function deleteTopicRegistryEntry(id: string): Promise<void> {
   try {
-    await deleteDoc(doc(db, 'topicRegistry', id));
+    await deleteDoc(doc(await getDb(), 'topicRegistry', id));
     await logAdminActivity('topic_registry_deleted', `Removed topic registry entry ${id}`, 'topic_registry', id);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `topicRegistry/${id}`);
@@ -460,7 +460,7 @@ function mapArticleDoc(id: string, data: Record<string, unknown>): ArticleRecord
 export async function listPublishedArticles(maxItems = 50): Promise<ArticleRecord[]> {
   try {
     const q = query(
-      collection(db, 'articles'),
+      collection(await getDb(), 'articles'),
       where('status', '==', 'published'),
       limit(maxItems)
     );
@@ -479,7 +479,7 @@ export async function getPublishedArticleBySlug(slug: string): Promise<ArticleRe
   if (!clean) return null;
   try {
     const q = query(
-      collection(db, 'articles'),
+      collection(await getDb(), 'articles'),
       where('slug', '==', clean),
       where('status', '==', 'published'),
       limit(1)
@@ -494,7 +494,7 @@ export async function getPublishedArticleBySlug(slug: string): Promise<ArticleRe
 
 export async function listAllArticlesAdmin(maxItems = 200): Promise<ArticleRecord[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'articles'), limit(maxItems)));
+    const snap = await getDocs(query(collection(await getDb(), 'articles'), limit(maxItems)));
     return snap.docs
       .map((d) => mapArticleDoc(d.id, d.data()))
       .sort((a, b) => (b.updatedAtIso || '').localeCompare(a.updatedAtIso || ''));
@@ -505,7 +505,7 @@ export async function listAllArticlesAdmin(maxItems = 200): Promise<ArticleRecor
 
 export async function getArticleByIdAdmin(id: string): Promise<ArticleRecord | null> {
   try {
-    const snap = await getDoc(doc(db, 'articles', id));
+    const snap = await getDoc(doc(await getDb(), 'articles', id));
     if (!snap.exists()) return null;
     return mapArticleDoc(snap.id, snap.data());
   } catch (err) {
@@ -523,12 +523,12 @@ export async function saveArticleAdmin(
   draft: Partial<ArticleRecord> & { title: string; slug: string; status: ArticleStatus },
   options?: { changeNote?: string; createVersionSnapshot?: boolean }
 ): Promise<ArticleRecord> {
-  const user = auth.currentUser;
+  const user = (await getFirebaseAuth()).currentUser;
   if (!user) throw new Error('Administrator authentication is required.');
 
   const cleanSlug = slugify(draft.slug || draft.title) || safeId('article');
   const id = draft.id || cleanSlug;
-  const ref = doc(db, 'articles', id);
+  const ref = doc(await getDb(), 'articles', id);
   const existingSnap = await getDoc(ref);
   const nowIso = new Date().toISOString();
 
@@ -607,7 +607,7 @@ export async function saveArticleAdmin(
 
     // Save immutable version snapshot
     if (options?.createVersionSnapshot !== false) {
-      await setDoc(doc(db, 'articles', id, 'versions', `v${nextVersion}`), {
+      await setDoc(doc(await getDb(), 'articles', id, 'versions', `v${nextVersion}`), {
         version: nextVersion,
         title: draft.title.slice(0, 200),
         excerpt: (draft.excerpt || '').slice(0, 600),
@@ -635,7 +635,7 @@ export async function saveArticleAdmin(
     // Ensure indexing record exists for published articles
     if (draft.status === 'published') {
       await setDoc(
-        doc(db, 'indexingRecords', id),
+        doc(await getDb(), 'indexingRecords', id),
         {
           articleId: id,
           url: canonicalUrl,
@@ -669,7 +669,7 @@ export async function saveArticleAdmin(
 export async function listArticleVersions(articleId: string): Promise<ArticleVersionRecord[]> {
   try {
     const snap = await getDocs(
-      query(collection(db, 'articles', articleId, 'versions'), orderBy('version', 'desc'), limit(30))
+      query(collection(await getDb(), 'articles', articleId, 'versions'), orderBy('version', 'desc'), limit(30))
     );
     return snap.docs.map((d) => {
       const data = d.data();
@@ -692,7 +692,7 @@ export async function listArticleVersions(articleId: string): Promise<ArticleVer
 
 export async function deleteArticleAdmin(id: string, title: string): Promise<void> {
   try {
-    await deleteDoc(doc(db, 'articles', id));
+    await deleteDoc(doc(await getDb(), 'articles', id));
     await logAdminActivity('article_deleted', `Deleted article "${title}"`, 'article', id);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `articles/${id}`);
@@ -723,7 +723,7 @@ export async function runDuplicateCheckAgainstDatabase(candidate: {
 export async function listContentOpportunities(maxItems = 150): Promise<ContentOpportunityRecord[]> {
   try {
     const snap = await getDocs(
-      query(collection(db, 'contentOpportunities'), orderBy('priorityScore', 'desc'), limit(maxItems))
+      query(collection(await getDb(), 'contentOpportunities'), orderBy('priorityScore', 'desc'), limit(maxItems))
     );
     return snap.docs.map((d) => ({
       ...(d.data() as Omit<ContentOpportunityRecord, 'id'>),
@@ -739,7 +739,7 @@ export async function saveContentOpportunity(
   opp: Omit<ContentOpportunityRecord, 'id'> & { id?: string }
 ): Promise<ContentOpportunityRecord> {
   const id = opp.id || safeId('opp');
-  const ref = doc(db, 'contentOpportunities', id);
+  const ref = doc(await getDb(), 'contentOpportunities', id);
   const existingSnap = await getDoc(ref);
   try {
     const payload = stripUndefined({
@@ -760,7 +760,7 @@ export async function saveContentOpportunity(
 export async function listKeywordOpportunities(maxItems = 200): Promise<KeywordOpportunityRecord[]> {
   try {
     const snap = await getDocs(
-      query(collection(db, 'keywordOpportunities'), orderBy('updatedAt', 'desc'), limit(maxItems))
+      query(collection(await getDb(), 'keywordOpportunities'), orderBy('updatedAt', 'desc'), limit(maxItems))
     );
     return snap.docs.map((d) => ({
       ...(d.data() as Omit<KeywordOpportunityRecord, 'id'>),
@@ -777,7 +777,7 @@ export async function saveKeywordOpportunity(
   const id = kw.id || safeId('kw');
   try {
     await setDoc(
-      doc(db, 'keywordOpportunities', id),
+      doc(await getDb(), 'keywordOpportunities', id),
       stripUndefined({
         ...kw,
         keyword: kw.keyword.slice(0, 140),
@@ -794,7 +794,7 @@ export async function saveKeywordOpportunity(
 
 export async function deleteKeywordOpportunity(id: string): Promise<void> {
   try {
-    await deleteDoc(doc(db, 'keywordOpportunities', id));
+    await deleteDoc(doc(await getDb(), 'keywordOpportunities', id));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `keywordOpportunities/${id}`);
   }
@@ -804,7 +804,7 @@ export async function deleteKeywordOpportunity(id: string): Promise<void> {
 export async function saveContentResearch(rec: Omit<ContentResearchRecord, 'id'>): Promise<string> {
   const id = safeId('res');
   try {
-    await setDoc(doc(db, 'contentResearch', id), {
+    await setDoc(doc(await getDb(), 'contentResearch', id), {
       ...stripUndefined(rec as unknown as Record<string, unknown>),
       topic: rec.topic.slice(0, 240),
       createdAt: serverTimestamp(),
@@ -819,7 +819,7 @@ export async function saveContentResearch(rec: Omit<ContentResearchRecord, 'id'>
 // --- Indexing Records ---
 export async function listIndexingRecords(): Promise<IndexingRecord[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'indexingRecords'), limit(200)));
+    const snap = await getDocs(query(collection(await getDb(), 'indexingRecords'), limit(200)));
     return snap.docs.map((d) => {
       const data = d.data();
       return {
@@ -851,7 +851,7 @@ export async function listIndexingRecords(): Promise<IndexingRecord[]> {
 export async function saveIndexingRecord(rec: IndexingRecord): Promise<void> {
   try {
     await setDoc(
-      doc(db, 'indexingRecords', rec.id),
+      doc(await getDb(), 'indexingRecords', rec.id),
       stripUndefined({
         ...rec,
         lastCheckedAt: serverTimestamp(),
@@ -867,7 +867,7 @@ export async function saveIndexingRecord(rec: IndexingRecord): Promise<void> {
 // --- Editorial Calendar ---
 export async function listEditorialCalendar(): Promise<EditorialCalendarItem[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'editorialCalendar'), limit(200)));
+    const snap = await getDocs(query(collection(await getDb(), 'editorialCalendar'), limit(200)));
     return snap.docs.map((d) => ({
       ...(d.data() as Omit<EditorialCalendarItem, 'id'>),
       id: d.id,
@@ -883,7 +883,7 @@ export async function saveEditorialCalendarItem(
   const id = item.id || safeId('cal');
   try {
     await setDoc(
-      doc(db, 'editorialCalendar', id),
+      doc(await getDb(), 'editorialCalendar', id),
       stripUndefined({
         ...item,
         title: item.title.slice(0, 200),
@@ -900,7 +900,7 @@ export async function saveEditorialCalendarItem(
 
 export async function deleteEditorialCalendarItem(id: string): Promise<void> {
   try {
-    await deleteDoc(doc(db, 'editorialCalendar', id));
+    await deleteDoc(doc(await getDb(), 'editorialCalendar', id));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `editorialCalendar/${id}`);
   }
@@ -909,7 +909,7 @@ export async function deleteEditorialCalendarItem(id: string): Promise<void> {
 // --- Content Update Recommendations ---
 export async function listContentUpdateRecommendations(): Promise<ContentUpdateRecommendation[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'contentUpdateRecommendations'), limit(150)));
+    const snap = await getDocs(query(collection(await getDb(), 'contentUpdateRecommendations'), limit(150)));
     return snap.docs.map((d) => ({
       ...(d.data() as Omit<ContentUpdateRecommendation, 'id'>),
       id: d.id,
@@ -925,7 +925,7 @@ export async function saveContentUpdateRecommendation(
   const id = rec.id || safeId('upd');
   try {
     await setDoc(
-      doc(db, 'contentUpdateRecommendations', id),
+      doc(await getDb(), 'contentUpdateRecommendations', id),
       stripUndefined({
         ...rec,
         articleTitle: rec.articleTitle.slice(0, 200),
@@ -942,7 +942,7 @@ export async function saveContentUpdateRecommendation(
 // --- Internal Link Recommendations ---
 export async function listInternalLinkRecommendations(): Promise<InternalLinkRecommendation[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'internalLinkRecommendations'), limit(200)));
+    const snap = await getDocs(query(collection(await getDb(), 'internalLinkRecommendations'), limit(200)));
     return snap.docs.map((d) => ({
       ...(d.data() as Omit<InternalLinkRecommendation, 'id'>),
       id: d.id,
@@ -958,7 +958,7 @@ export async function saveInternalLinkRecommendation(
   const id = rec.id || safeId('lnk');
   try {
     await setDoc(
-      doc(db, 'internalLinkRecommendations', id),
+      doc(await getDb(), 'internalLinkRecommendations', id),
       stripUndefined({
         ...rec,
         destinationUrl: rec.destinationUrl.slice(0, 300),
@@ -977,7 +977,7 @@ export async function saveInternalLinkRecommendation(
 export async function listConversionEvents(maxItems = 500): Promise<ConversionEventRecord[]> {
   try {
     const snap = await getDocs(
-      query(collection(db, 'conversionEvents'), orderBy('createdAt', 'desc'), limit(maxItems))
+      query(collection(await getDb(), 'conversionEvents'), orderBy('createdAt', 'desc'), limit(maxItems))
     );
     return snap.docs.map((d) => {
       const data = d.data();
@@ -997,7 +997,7 @@ export async function listConversionEvents(maxItems = 500): Promise<ConversionEv
 // --- AI Citation Observations ---
 export async function listAiCitationObservations(): Promise<AiCitationObservation[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'aiCitationObservations'), limit(100)));
+    const snap = await getDocs(query(collection(await getDb(), 'aiCitationObservations'), limit(100)));
     return snap.docs.map((d) => ({
       ...(d.data() as Omit<AiCitationObservation, 'id'>),
       id: d.id,
@@ -1012,7 +1012,7 @@ export async function saveAiCitationObservation(
 ): Promise<AiCitationObservation> {
   const id = safeId('cit');
   try {
-    await setDoc(doc(db, 'aiCitationObservations', id), {
+    await setDoc(doc(await getDb(), 'aiCitationObservations', id), {
       ...obs,
       createdAt: serverTimestamp(),
     });
@@ -1034,7 +1034,7 @@ const DEFAULT_SEO_SETTINGS: SeoSettingsRecord = {
 
 export async function getSeoSettings(): Promise<SeoSettingsRecord> {
   try {
-    const snap = await getDoc(doc(db, 'seoSettings', 'global'));
+    const snap = await getDoc(doc(await getDb(), 'seoSettings', 'global'));
     if (!snap.exists()) return DEFAULT_SEO_SETTINGS;
     return { ...DEFAULT_SEO_SETTINGS, ...(snap.data() as Partial<SeoSettingsRecord>) };
   } catch {
@@ -1044,7 +1044,7 @@ export async function getSeoSettings(): Promise<SeoSettingsRecord> {
 
 export async function saveSeoSettings(settings: SeoSettingsRecord): Promise<void> {
   try {
-    await setDoc(doc(db, 'seoSettings', 'global'), {
+    await setDoc(doc(await getDb(), 'seoSettings', 'global'), {
       siteUrl: settings.siteUrl.slice(0, 300),
       defaultAuthorName: settings.defaultAuthorName.slice(0, 120),
       defaultOgImageUrl: settings.defaultOgImageUrl.slice(0, 500),
