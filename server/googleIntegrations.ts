@@ -1,3 +1,4 @@
+import firebaseAppletConfig from '../firebase-applet-config.json' with { type: 'json' };
 import { jsonResponse, verifyAdminRequest } from './firebaseAuthVerify.ts';
 
 const DEFAULT_SITE_URL = 'https://vidforgehq.netlify.app';
@@ -65,7 +66,7 @@ export async function handleIntegrationsRequest(
         name: 'Firebase (Auth & Firestore)',
         status: 'connected',
         lastSyncAt: nowIso,
-        note: `Dedicated VidForge project (${env.FIREBASE_PROJECT_ID || 'melodic-vector-l61wv'}) verified via your active Firebase ID token.`,
+        note: `Dedicated VidForge project (${firebaseAppletConfig.projectId}) verified via your active Firebase ID token.`,
         setupSteps: [
           'Dedicated Firebase project provisioned separately from Qorli.',
           'Firestore rules deployed with public-read restricted to published articles.',

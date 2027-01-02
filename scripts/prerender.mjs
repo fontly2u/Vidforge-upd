@@ -52,18 +52,10 @@ function decodeFirestoreDoc(doc) {
 
 async function fetchPublishedArticlesForPrerender() {
   try {
-    let projectId = (process.env.FIREBASE_PROJECT_ID || '').trim();
-    let databaseId = (process.env.FIREBASE_DATABASE_ID || '').trim();
-    if (!projectId || !databaseId) {
-      try {
-        const configRaw = await fs.readFile(path.join(ROOT, 'firebase-applet-config.json'), 'utf8');
-        const cfg = JSON.parse(configRaw);
-        projectId = projectId || cfg.projectId || '';
-        databaseId = databaseId || cfg.firestoreDatabaseId || '';
-      } catch {
-        // Local config file intentionally absent on CI/Netlify when env vars are omitted
-      }
-    }
+    const configRaw = await fs.readFile(path.join(ROOT, 'firebase-applet-config.json'), 'utf8');
+    const cfg = JSON.parse(configRaw);
+    const projectId = String(cfg.projectId || '').trim();
+    const databaseId = String(cfg.firestoreDatabaseId || '').trim();
     if (!projectId || !databaseId) return [];
     const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${encodeURIComponent(databaseId)}/documents:runQuery`;
     const controller = new AbortController();

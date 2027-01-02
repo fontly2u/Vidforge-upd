@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import firebaseAppletConfig from '../firebase-applet-config.json' with { type: 'json' };
 import {
   AUTHORIZED_ADMIN_EMAIL,
   type AdminAuthError,
@@ -9,7 +10,7 @@ import {
 
 export type { AdminAuthError, AdminAuthResult, VerifiedAdminUser };
 
-const DEFAULT_PROJECT_ID = 'melodic-vector-l61wv';
+const FIREBASE_PROJECT_ID = firebaseAppletConfig.projectId.trim();
 const CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 
@@ -126,7 +127,7 @@ export async function verifyAdminRequest(
     };
   }
 
-  const projectId = (env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID).trim();
+  const projectId = FIREBASE_PROJECT_ID;
   const nowSec = Math.floor(Date.now() / 1000);
   if (payload.iss !== `https://securetoken.google.com/${projectId}`) {
     return { ok: false, status: 401, code: 'INVALID_ISSUER', message: 'Invalid token issuer.' };
