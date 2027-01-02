@@ -12,6 +12,7 @@ import { PWAInstallBanner } from './components/PWAInstallBanner.tsx';
 import { PWAStatusBars } from './components/PWAStatusBars.tsx';
 import { SeoHead } from './components/SeoHead.tsx';
 import { GoogleAnalytics } from './components/GoogleAnalytics.tsx';
+import { usePortraitOrientationLock } from './hooks/usePortraitOrientationLock.ts';
 
 // Core Tool Views
 import { TranscriptGenerator } from './components/tools/TranscriptGenerator.tsx';
@@ -35,6 +36,7 @@ import { consumeArticleAttribution, trackArticleConversionEvent } from './utils/
 const AdminApp = React.lazy(() => import('./components/admin/AdminApp.tsx'));
 
 export const App: React.FC = () => {
+  usePortraitOrientationLock();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchModalOpen, setSearchModalOpen] = useState(false);

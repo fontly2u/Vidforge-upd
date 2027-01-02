@@ -169,10 +169,10 @@ async function runTests() {
   console.log('=== 4. Source & Dist Integrity Checks ===');
   const root = process.cwd();
   const manifest = JSON.parse(await fs.readFile(path.join(root, 'public/manifest.webmanifest'), 'utf8'));
-  assert.equal('orientation' in manifest, false, 'manifest.webmanifest must not contain orientation');
+  assert.equal(manifest.orientation, 'portrait', 'manifest.webmanifest must enforce orientation: "portrait"');
 
   const sw = await fs.readFile(path.join(root, 'public/sw.js'), 'utf8');
-  assert.ok(sw.includes("const CACHE_VERSION = 'v4';"), 'sw.js must be bumped to v4');
+  assert.ok(sw.includes("const CACHE_VERSION = 'v5';"), 'sw.js must be bumped to v5');
   assert.ok(sw.includes("'/api/admin/'") && sw.includes('isAdminPath'), 'sw.js must bypass /admin and /api/admin/');
 
   const ytUtil = await fs.readFile(path.join(root, 'src/utils/youtube.ts'), 'utf8');

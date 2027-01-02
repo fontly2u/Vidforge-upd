@@ -1,7 +1,7 @@
 /* VidForge Production Service Worker — Stage 4 PWA */
 'use strict';
 
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const SHELL_CACHE = `vidforge-shell-${CACHE_VERSION}`;
 const ASSET_CACHE = `vidforge-assets-${CACHE_VERSION}`;
 const FONT_CACHE = `vidforge-fonts-${CACHE_VERSION}`;
@@ -225,7 +225,25 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Unhashed same-origin static assets (icons, manifest, etc.) -> Stale-While-Revalidate
+  // Web app manifest: Network-First so orientation/install updates reach Android promptly
+  if (url.pathname === '/manifest.webmanifest') {
+    event.respondWith(
+      caches.open(SHELL_CACHE).then(async (cache) => {
+        try {
+          const response = await fetch(request, { cache: 'no-cache' });
+          if (response && response.ok) {
+            await cache.put(request, response.clone());
+          }
+          return response;
+        } catch {
+          return (await cache.match(request)) || (await caches.match(request)) || Response.error();
+        }
+      })
+    );
+    return;
+  }
+
+  // Unhashed same-origin static assets (icons, etc.) -> Stale-While-Revalidate
   if (isStaticAsset(url.pathname)) {
     event.respondWith(
       caches.open(ASSET_CACHE).then(async (cache) => {
