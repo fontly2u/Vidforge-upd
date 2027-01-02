@@ -2,7 +2,6 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 
 export const DEFAULT_NEON_AUTH_URL =
   'https://ep-late-sea-bhm4rfmu.neonauth.c-10.eu-central-1.aws.neon.tech/neondb/auth';
-export const AUTHORIZED_ADMIN_EMAIL = 'fontly2u@gmail.com';
 
 export interface VerifiedAdminUser {
   uid: string;
@@ -40,9 +39,41 @@ function getJwksClient(jwksUrl: string): RemoteJwks {
 }
 
 /**
+ * Parses the server-only `ADMIN_EMAILS` runtime environment variable into a
+ * normalized allowlist. Fails closed (empty set) when unset or blank.
+ */
+export function getAllowedAdminEmails(env: Record<string, string | undefined>): Set<string> {
+  const allowed = new Set<string>();
+  const raw = (env.ADMIN_EMAILS || '').trim();
+  if (!raw) return allowed;
+  for (const part of raw.split(',')) {
+    const clean = part.trim().toLowerCase();
+    if (clean && clean.includes('@') && !/\s/.test(clean)) {
+      allowed.add(clean);
+    }
+  }
+  return allowed;
+}
+
+/**
+ * Checks whether a verified email address is explicitly allowed by the
+ * server-side `ADMIN_EMAILS` environment variable. Never trusts client input.
+ */
+export function isAuthorizedAdminEmail(
+  email: string,
+  env: Record<string, string | undefined>
+): boolean {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return false;
+  const allowed = getAllowedAdminEmails(env);
+  if (allowed.size === 0) return false;
+  return allowed.has(normalized);
+}
+
+/**
  * Cryptographically verifies a Neon Managed Better Auth EdDSA JWT using the
  * project's JWKS endpoint and enforces strict server-side administrator
- * authorization (`email === 'fontly2u@gmail.com'` AND verified email === true).
+ * authorization against `process.env.ADMIN_EMAILS` plus verified email === true.
  *
  * Accepts an optional `jwksOverride` solely for isolated unit tests.
  */
@@ -105,7 +136,17 @@ export async function verifyNeonAdminToken(
     };
   }
 
-  if (email !== AUTHORIZED_ADMIN_EMAIL.toLowerCase()) {
+  const allowed = getAllowedAdminEmails(env);
+  if (allowed.size === 0) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'ADMIN_ALLOWLIST_MISSING',
+      message: 'Server administrator allowlist is not configured.',
+    };
+  }
+
+  if (!allowed.has(email)) {
     return {
       ok: false,
       status: 403,

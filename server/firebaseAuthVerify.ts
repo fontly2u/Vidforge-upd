@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import firebaseAppletConfig from '../firebase-applet-config.json' with { type: 'json' };
 import {
-  AUTHORIZED_ADMIN_EMAIL,
   type AdminAuthError,
   type AdminAuthResult,
   type VerifiedAdminUser,
+  getAllowedAdminEmails,
   verifyNeonAdminToken,
 } from './neonAuthVerify.ts';
 
@@ -44,13 +44,9 @@ function base64UrlDecode(segment: string): Buffer {
   return Buffer.from(normalized + pad, 'base64');
 }
 
-function isAuthorizedAdminEmail(email: string): boolean {
-  return email.trim().toLowerCase() === AUTHORIZED_ADMIN_EMAIL.toLowerCase();
-}
-
 /**
- * Verifies an administrative Bearer JWT and enforces exact verified owner access
- * (`fontly2u@gmail.com` with verified email === true).
+ * Verifies an administrative Bearer JWT and enforces exact verified administrator
+ * access strictly against server-side `process.env.ADMIN_EMAILS`.
  *
  * - `EdDSA` tokens are verified exclusively against Neon Managed Better Auth JWKS.
  * - `RS256` tokens are verified exclusively against Firebase Google x509 certificates
@@ -177,7 +173,17 @@ export async function verifyAdminRequest(
     };
   }
 
-  if (!isAuthorizedAdminEmail(email)) {
+  const allowed = getAllowedAdminEmails(env);
+  if (allowed.size === 0) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'ADMIN_ALLOWLIST_MISSING',
+      message: 'Server administrator allowlist is not configured.',
+    };
+  }
+
+  if (!allowed.has(email)) {
     return {
       ok: false,
       status: 403,

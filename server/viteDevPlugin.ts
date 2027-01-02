@@ -19,6 +19,7 @@ import { handleGrowthAiRequest } from './contentGrowthAi.ts';
 import { handleIntegrationsRequest, handleDiagnosticsRequest } from './googleIntegrations.ts';
 import { handleFirebaseConfigRequest } from './firebaseConfigHandler.ts';
 import { handleDbHealthRequest } from './dbHealthHandler.ts';
+import { handleAdminSessionRequest } from './adminSessionHandler.ts';
 import { readRoutingPolicyFromEnv } from './modelRegistry.ts';
 import {
   validateYouTubeVideoUrl,
@@ -572,6 +573,7 @@ export function youtubeApiDevPlugin(): Plugin {
       mountGrowthMiddleware('/api/admin/integrations', 32_768, handleIntegrationsRequest);
       mountGrowthMiddleware('/api/admin/diagnostics', 32_768, handleDiagnosticsRequest);
       mountGrowthMiddleware('/api/admin/db-health', 8_192, handleDbHealthRequest);
+      mountGrowthMiddleware('/api/admin/session', 8_192, handleAdminSessionRequest);
     },
   };
 }

@@ -2,7 +2,7 @@
 
 ## Data Invariants
 1. **Default Deny:** Any path not explicitly matched is denied for both read and write.
-2. **Admin Identity:** Administrative access requires `request.auth != null && request.auth.token.email_verified == true` AND either the bootstrapped owner email (`fontly2u@gmail.com`) or an existing `adminUsers/{request.auth.uid}` document. Client claims or local storage flags are never trusted.
+2. **Admin Identity:** Administrative access requires `request.auth != null && request.auth.token.email_verified == true` AND either membership in the server-configured `ADMIN_EMAILS` owner allowlist (and matching Firestore rules owner check) or an existing `adminUsers/{request.auth.uid}` document. Client claims or local storage flags are never trusted.
 3. **Draft Privacy:** Public visitors may read `/articles/{articleId}` ONLY when `resource.data.status == 'published'`. Drafts, researching, in_review, approved, scheduled, unpublished, and archived articles are strictly restricted to verified admins.
 4. **No Self-Promotion:** Users cannot create or mutate `/adminUsers/{uid}` unless already an authorized admin.
 5. **Version History Integrity:** `/articles/{articleId}/versions/{versionId}` is admin-only and enforces parent existence (`exists(/databases/$(database)/documents/articles/$(articleId))`).
@@ -14,7 +14,7 @@
 1. Unauthenticated read of draft article (`status: "draft"`) -> **DENIED**
 2. Unauthenticated `list` on `/articles` without `where('status', '==', 'published')` -> **DENIED**
 3. Authenticated non-admin attempting `create` on `/adminUsers/{uid}` (self-promotion) -> **DENIED**
-4. Spoofed email (`fontly2u@gmail.com`) with `email_verified: false` -> **DENIED**
+4. Spoofed owner email with `email_verified: false` -> **DENIED**
 5. Non-admin `create` / `update` on `/articles/{id}` -> **DENIED**
 6. Admin `create` on `/articles/{id}` with ghost field `{ isSuperAdmin: true }` -> **DENIED** (strict `hasOnly`)
 7. Document ID poisoning (`/articles/../../../etc/passwd` or 1.5KB string) -> **DENIED** (`isValidId`)

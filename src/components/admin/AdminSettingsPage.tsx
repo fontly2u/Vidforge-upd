@@ -110,7 +110,7 @@ export const AdminSettingsPage: React.FC = () => {
       <section className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 max-w-2xl">
         <h2 className="text-sm font-semibold text-white">Authorized Administrators</h2>
         <p className="mt-1 text-xs text-zinc-500">
-          Bootstrapped owner email (verified): <code className="text-zinc-300">fontly2u@gmail.com</code>
+          Administrator access is enforced server-side via the verified <code className="text-zinc-300">ADMIN_EMAILS</code> allowlist.
         </p>
         {admins.length > 0 && (
           <div className="mt-3 divide-y divide-zinc-800 text-xs">

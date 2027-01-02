@@ -8,9 +8,6 @@ import {
 import { getFirebaseServices } from '../lib/firebase.ts';
 import { getNeonJwtToken, neonAuthClient } from '../lib/neonAuth.ts';
 
-// Display-level check only; actual administrator authorization is enforced server-side.
-const AUTHORIZED_ADMIN_EMAIL = 'fontly2u@gmail.com';
-
 export interface AdminSessionUser {
   uid: string;
   email: string;
@@ -47,9 +44,7 @@ function normalizeFirebaseUser(fbUser: FirebaseUser): AdminSessionUser {
   };
 }
 
-function extractNeonUser(
-  sessionData: unknown
-): AdminSessionUser | null {
+function extractNeonUser(sessionData: unknown): AdminSessionUser | null {
   if (!sessionData || typeof sessionData !== 'object') return null;
   const userObj = (sessionData as { user?: Record<string, unknown> }).user;
   if (!userObj || typeof userObj !== 'object') return null;
@@ -65,6 +60,42 @@ function extractNeonUser(
   };
 }
 
+async function verifyAdminSessionOnServer(token: string | null): Promise<{
+  authorized: boolean;
+  role: 'owner' | 'admin' | 'editor' | null;
+  errorMessage?: string;
+}> {
+  if (!token) {
+    return { authorized: false, role: null };
+  }
+  try {
+    const res = await fetch('/api/admin/session', {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { authorized?: boolean; role?: string };
+      if (data.authorized === true) {
+        const role =
+          data.role === 'owner' || data.role === 'admin' || data.role === 'editor'
+            ? data.role
+            : 'owner';
+        return { authorized: true, role };
+      }
+    }
+    return { authorized: false, role: null };
+  } catch {
+    return {
+      authorized: false,
+      role: null,
+      errorMessage: 'Unable to verify administrator authorization with the server.',
+    };
+  }
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AdminSessionUser | null>(null);
   const [authProvider, setAuthProvider] = useState<ActiveAuthProvider>(null);
@@ -74,32 +105,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [authError, setAuthError] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
 
-  const applyAuthorizedState = useCallback((sessionUser: AdminSessionUser | null, provider: ActiveAuthProvider) => {
-    setUser(sessionUser);
-    setAuthProvider(sessionUser ? provider : null);
+  const verifyAndApplyState = useCallback(
+    async (
+      sessionUser: AdminSessionUser | null,
+      provider: ActiveAuthProvider,
+      token: string | null
+    ) => {
+      setUser(sessionUser);
+      setAuthProvider(sessionUser ? provider : null);
 
-    if (!sessionUser) {
-      setIsAdmin(false);
-      setAdminRole(null);
-      return;
-    }
+      if (!sessionUser) {
+        setIsAdmin(false);
+        setAdminRole(null);
+        return;
+      }
 
-    if (!sessionUser.emailVerified) {
-      setIsAdmin(false);
-      setAdminRole(null);
-      setAuthError('Your Google account email must be verified to access the admin area.');
-      return;
-    }
+      if (!sessionUser.emailVerified) {
+        setIsAdmin(false);
+        setAdminRole(null);
+        setAuthError('Your Google account email must be verified to access the admin area.');
+        return;
+      }
 
-    if (sessionUser.email.trim().toLowerCase() === AUTHORIZED_ADMIN_EMAIL.toLowerCase()) {
-      setIsAdmin(true);
-      setAdminRole('owner');
-      return;
-    }
-
-    setIsAdmin(false);
-    setAdminRole(null);
-  }, []);
+      const check = await verifyAdminSessionOnServer(token);
+      setIsAdmin(check.authorized);
+      setAdminRole(check.authorized ? check.role : null);
+      if (check.errorMessage) {
+        setAuthError(check.errorMessage);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     let active = true;
@@ -113,8 +149,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!active) return;
         if (neonUser) {
           setAuthError(null);
-          applyAuthorizedState(neonUser, 'neon');
-          setAuthReady(true);
+          const token = await getNeonJwtToken();
+          if (!active) return;
+          await verifyAndApplyState(neonUser, 'neon', token);
+          if (active) setAuthReady(true);
           return;
         }
       } catch {
@@ -125,20 +163,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         const { auth } = await getFirebaseServices();
         if (!active) return;
-        unsubscribeFirebase = onAuthStateChanged(auth, (fbUser) => {
+        unsubscribeFirebase = onAuthStateChanged(auth, async (fbUser) => {
           if (!active) return;
           setAuthError(null);
           if (fbUser) {
-            applyAuthorizedState(normalizeFirebaseUser(fbUser), 'firebase');
+            const token = await fbUser.getIdToken().catch(() => null);
+            if (!active) return;
+            await verifyAndApplyState(normalizeFirebaseUser(fbUser), 'firebase', token);
           } else {
-            applyAuthorizedState(null, null);
+            await verifyAndApplyState(null, null, null);
           }
-          setAuthReady(true);
+          if (active) setAuthReady(true);
         });
       } catch {
         if (!active) return;
-        applyAuthorizedState(null, null);
-        setAuthReady(true);
+        await verifyAndApplyState(null, null, null);
+        if (active) setAuthReady(true);
       }
     };
 
@@ -148,7 +188,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       active = false;
       if (unsubscribeFirebase) unsubscribeFirebase();
     };
-  }, [applyAuthorizedState]);
+  }, [verifyAndApplyState]);
 
   // Primary: Google OAuth via Neon Managed Better Auth (uses existing Neon dashboard Google provider).
   const signInWithGoogle = useCallback(async () => {
@@ -180,7 +220,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const { auth, googleProvider } = await getFirebaseServices();
       const result = await signInWithPopup(auth, googleProvider);
-      applyAuthorizedState(normalizeFirebaseUser(result.user), 'firebase');
+      const token = await result.user.getIdToken().catch(() => null);
+      await verifyAndApplyState(normalizeFirebaseUser(result.user), 'firebase', token);
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
       if (code === 'auth/popup-closed-by-user') {
@@ -193,7 +234,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setSigningIn(false);
     }
-  }, [applyAuthorizedState]);
+  }, [verifyAndApplyState]);
 
   const signOut = useCallback(async () => {
     setAuthError(null);
